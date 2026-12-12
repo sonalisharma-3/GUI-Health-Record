@@ -1,7 +1,8 @@
 {
   "hosting": {
+    "site": "gui-health-record",
     "public": "hosting-public",
     "ignore": ["**/.*"],
-    "rewrites": [{ "source": "**", "run": { "serviceId": "hospital-desktop", "region": "us-west1" } }]
+    "rewrites": [{ "source": "**", "run": { "serviceId": "gui-health-record", "region": "us-west1" } }]
   }
 }
