@@ -1,5 +1,7 @@
 # GUI Health Record (GHR)
 
+Website: https://gui-health-record.web.app
+
 Built on FHIR R4/R5, HL7 v2, DICOMweb/DIMSE, C-CDA, CDS Hooks, SMART on FHIR, and IHE interoperability, the **GUI Health Record (GHR)** is a real, deployable clinical hospital platform spanning EHR, PACS, Digital Pathology, Pharmacy, LIS, Bed Management, Remote Patient Monitoring, Coding & Billing, Insurance/Payer, and Patient Portal workflows. Every application operates through full browser-based graphical user interfaces (GUIs) over a single shared longitudinal patient record with role-based access control, copy-on-write sandbox branching, and immutable FHIR `AuditEvent` logging.
 
 ## Components
