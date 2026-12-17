@@ -141,10 +141,9 @@ $('email-input').addEventListener('blur', async () => {
   try { const out = await post('/auth/check-email', { email }); drawEmailRoles(out.admin === true); $('email-note').textContent = ''; } catch (err) { drawEmailRoles(false); $('email-note').textContent = err.message; }
 });
 $('emailform').addEventListener('submit', async (e) => {
-  e.preventDefault(); const email = $('email-input').value.trim().toLowerCase(); $('email-input').value = email; const role = $('email-role').value;
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/.test(email)) { $('email-note').textContent = 'Please enter a real email address.'; return; }
-  $('email-note').textContent = 'Checking…';
-  try { const out = await post('/auth/signin', { email, role, ...(role === 'admin' ? { password: $('email-password').value } : {}) }); try { localStorage.setItem('hd.email', email); } catch { /* ignore */ } $('email-password').value = ''; $('email-note').textContent = ''; await loadAuthMode(); enterAs({ id: out.me.id, role: out.me.role, patientId: out.me.patientId, name: out.me.name || '' }); }
+  e.preventDefault(); const role = $('email-role').value;
+  $('email-note').textContent = 'Entering…';
+  try { const out = await post('/auth/signin', { role, ...(role === 'admin' ? { email: $('email-input').value.trim().toLowerCase(), password: $('email-password').value } : {}) }); $('email-password').value = ''; $('email-note').textContent = ''; await loadAuthMode(); enterAs({ id: out.me.id, role: out.me.role, patientId: out.me.patientId, name: out.me.name || '' }); }
   catch (err) { $('email-password').value = ''; $('email-note').textContent = err.message; }
 });
 $('signin-invited').addEventListener('click', () => { drawLockForms('accept'); $('accept-code').focus(); });

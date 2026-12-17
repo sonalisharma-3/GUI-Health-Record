@@ -2077,11 +2077,22 @@ function renderArenaHome() {
 }
 
 // ---------- Auth Check & Platform Entry ----------
-async function ensureSignedInForArena(targetPlatform) {
+async function ensureSignedInForArena(_targetPlatform) {
   const mode = await desktopHooks.reloadAuth();
   if (mode.email) {
     if (mode.signedIn) return true;
-    return new Promise((resolve) => showArenaSignInModal(mode, targetPlatform, resolve));
+    // Go straight to the live desktop/platform without a launch popup, signed in as Physician by default
+    const res = await fetch('/auth/signin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'physician' }),
+    }).then((x) => x.json()).catch(() => null);
+    if (res?.me) {
+      await desktopHooks.reloadAuth();
+      desktopHooks.onAuthenticated(res.me);
+      return true;
+    }
+    return false;
   }
   // Local / Demo mode without hosted email cookie
   if (mode.demo) {

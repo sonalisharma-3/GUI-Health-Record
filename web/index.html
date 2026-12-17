@@ -112,13 +112,13 @@
     <div id="demo-buttons" data-testid="demo-buttons" style="display:flex;flex-direction:column;gap:0.75rem;width:100%"></div>
     <span class="note" id="demo-note" data-testid="demo-note" role="status" style="color:#dfe3ff">Demo. No password is asked for. Try as Patient uses one of the imported patients, picked at random.</span>
   </div>
-  <form id="emailform" data-testid="email-form" aria-label="Log in" novalidate hidden>
+  <form id="emailform" data-testid="email-form" aria-label="Choose role" novalidate hidden>
     <div class="avatar" aria-hidden="true">?</div>
-    <input id="email-input" data-testid="email-input" type="email" aria-label="Email" placeholder="Email" autocomplete="email" maxlength="254">
-    <select id="email-role" data-testid="login-role" aria-label="Log in as"></select>
+    <input id="email-input" data-testid="email-input" type="email" aria-label="Email" placeholder="Email" autocomplete="email" maxlength="254" hidden>
+    <select id="email-role" data-testid="login-role" aria-label="Choose role"></select>
     <input id="email-password" data-testid="admin-password" type="password" aria-label="Admin password" placeholder="Admin password" autocomplete="current-password" maxlength="200" hidden>
-    <button type="submit" class="login" data-testid="login-submit" aria-label="Log in">Log in</button>
-    <span class="note" id="email-note" data-testid="login-note" role="alert" style="color:#dfe3ff"></span>
+    <button type="submit" class="login" data-testid="login-submit" aria-label="Continue">Continue</button>
+    <span class="note" id="email-note" data-testid="login-note" role="alert" style="color:#dfe3ff">Choose a clinical role to enter the workstation.</span>
   </form>
   <form id="signin" data-testid="signin-form" aria-label="Sign in" hidden>
     <div class="avatar" aria-hidden="true">?</div>
