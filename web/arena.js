@@ -538,6 +538,52 @@ const ARENA_CSS = `
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
+.ar-p3-grid.single {
+  grid-template-columns: 1fr;
+}
+.ar-p3-single-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 28px;
+}
+@media (max-width: 820px) {
+  .ar-p3-single-rows { grid-template-columns: 1fr; }
+}
+.ar-lb-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ar-bench-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff;
+  border: 1px solid #d5deec;
+  border-radius: 9px;
+  padding: 0 10px 0 11px;
+  height: 36px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.ar-bench-select-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ar-bench-select {
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d1d1f;
+  outline: none;
+  cursor: pointer;
+  padding-right: 4px;
+}
 @media (max-width: 1060px) {
   .ar-p3-grid { grid-template-columns: 1fr; }
 }
@@ -1745,11 +1791,13 @@ function renderArenaHome() {
   } else if (arenaState.topTab === 'leaderboard') {
     const useComp = arenaState.metric === 'completion_pct';
     const metricTitle = useComp ? 'Completion Score (%)' : 'Task Success Rate (%)';
+    const isAllView = arenaState.suiteId === 'all';
+    const activeSuite = isAllView ? BENCHMARK_SUITES[0] : (BENCHMARK_SUITES.find((s) => s.id === arenaState.suiteId) || BENCHMARK_SUITES[0]);
     const panelPrefixes = ['A.', 'B.', 'C.'];
 
-    const panelsHtml = BENCHMARK_SUITES.map((s, sIdx) => {
+    const renderBarRows = (s) => {
       const sorted = [...s.rows].sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1));
-      const rowsHtml = sorted.map((m) => {
+      return sorted.map((m) => {
         const gVal = useComp ? m.ghrComp : m.ghrPass;
         const aVal = useComp ? m.ahrComp : m.ahrPass;
         const gPct = gVal != null ? Math.round(gVal) : null;
@@ -1769,16 +1817,26 @@ function renderArenaHome() {
           </div>
         `;
       }).join('');
-      const countNum = s.id === 'physicianbench' ? '100' : '150';
-      return `
-        <div class="ar-p3-box">
-          <div class="ar-p3-title">${panelPrefixes[sIdx] || ''} ${esc(s.label)} (${countNum})</div>
-          ${rowsHtml}
+    };
+
+    const panelsHtml = isAllView
+      ? BENCHMARK_SUITES.map((s, sIdx) => {
+          const countNum = s.id === 'physicianbench' ? '100' : '150';
+          return `
+            <div class="ar-p3-box">
+              <div class="ar-p3-title">${panelPrefixes[sIdx] || ''} ${esc(s.label)} (${countNum})</div>
+              ${renderBarRows(s)}
+            </div>
+          `;
+        }).join('')
+      : `
+        <div class="ar-p3-box" style="padding:18px 20px">
+          <div class="ar-p3-title" style="font-size:14.5px;margin-bottom:6px">${esc(activeSuite.label)} (${activeSuite.id === 'physicianbench' ? '100' : '150'} tasks)</div>
+          <div class="ar-p3-single-rows">${renderBarRows(activeSuite)}</div>
         </div>
       `;
-    }).join('');
 
-    const summaryTableRows = [...suite.rows]
+    const summaryTableRows = [...activeSuite.rows]
       .sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1))
       .map((m, idx) => {
         const gVal = useComp ? m.ghrComp : m.ghrPass;
@@ -1804,11 +1862,23 @@ function renderArenaHome() {
       <div class="ar-section-bar" style="margin-bottom:14px">
         <div>
           <h2 class="ar-section-title">Leaderboard</h2>
-          <div style="font-size:13px;color:#6e6e73">Paired model performance on GUI Health Record vs. Agent Health Record across MIMIC-IV-Agent, Health-CUA, and PhysicianBench</div>
+          <div style="font-size:13px;color:#6e6e73">${isAllView ? 'Paired model performance on GUI Health Record vs. Agent Health Record across all three benchmarks' : esc(activeSuite.subtitle)}</div>
         </div>
-        <div class="ar-metric-toggle" role="tablist">
-          <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Success %</button>
-          <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Completion %</button>
+        <div class="ar-lb-controls">
+          <label class="ar-bench-select-wrap">
+            <span class="ar-bench-select-label">Benchmark</span>
+            <select id="ar-bench-select" class="ar-bench-select" aria-label="Select benchmark">
+              ${BENCHMARK_SUITES.map((s) => {
+                const countNum = s.id === 'physicianbench' ? '100' : '150';
+                return `<option value="${s.id}" ${arenaState.suiteId === s.id ? 'selected' : ''}>${esc(s.label)} (${countNum} tasks)</option>`;
+              }).join('')}
+              <option value="all" ${isAllView ? 'selected' : ''}>Compare All Benchmarks (3-panel)</option>
+            </select>
+          </label>
+          <div class="ar-metric-toggle" role="tablist">
+            <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Success %</button>
+            <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Completion %</button>
+          </div>
         </div>
       </div>
 
@@ -1820,20 +1890,16 @@ function renderArenaHome() {
             <span><i class="ar-p3-dot" style="background:#84C6FA"></i>Agent Health Record</span>
           </div>
         </div>
-        <div class="ar-p3-grid">${panelsHtml}</div>
+        <div class="ar-p3-grid ${isAllView ? '' : 'single'}">${panelsHtml}</div>
       </div>
 
       <div class="ar-lb-card" style="margin-bottom:22px">
         <div class="ar-term-bar" style="flex-wrap:wrap">
           <span style="display:inline-flex;align-items:center;gap:8px">
             <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/leaderboard/${esc(suite.id)}</span>
+            <span>~/leaderboard/${esc(activeSuite.id)}</span>
           </span>
-          <div style="display:inline-flex;gap:5px;flex-wrap:wrap">
-            ${BENCHMARK_SUITES.map((s) => `
-              <button type="button" class="ar-btn ${arenaState.suiteId === s.id ? 'dark' : ''}" style="height:26px;padding:0 10px;font-size:11.5px" data-suite="${s.id}">${esc(s.label)}</button>
-            `).join('')}
-          </div>
+          <span style="font-size:11.5px;color:#475467;font-weight:600">${esc(activeSuite.label)} &middot; ${esc(metricTitle)}</span>
         </div>
         <div class="ar-lb-body" style="overflow-x:auto;padding:12px 18px 16px">
           <table class="ar-table">
@@ -1958,6 +2024,13 @@ function renderArenaHome() {
       renderArenaHome();
     });
   }
+  root.querySelector('#ar-bench-select')?.addEventListener('change', (e) => {
+    arenaState.topTab = 'leaderboard';
+    arenaState.suiteId = e.target.value;
+    const found = BENCHMARK_SUITES.find((s) => s.id === arenaState.suiteId);
+    if (found) arenaState.metric = found.defaultMetric;
+    renderArenaHome();
+  });
   for (const btn of root.querySelectorAll('[data-suite]')) {
     btn.addEventListener('click', () => {
       arenaState.topTab = 'leaderboard';
