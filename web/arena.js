@@ -1745,6 +1745,59 @@ const ARENA_CSS = `
   color: #1f2433;
 }
 
+#ghr-arena-drawer[data-view="chat"] .ghr-ev-trace { display: none !important; }
+#ghr-arena-drawer[data-view="terminal"] .ghr-ev-chat-only { display: none !important; }
+#ghr-arena-drawer[data-view="terminal"] .ghr-chat-scroll {
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+}
+#ghr-arena-drawer[data-view="terminal"] .ghr-empty-title { color: #f8fafc; }
+#ghr-arena-drawer[data-view="terminal"] .ghr-empty-sub { color: #94a3b8; }
+#ghr-arena-drawer[data-view="terminal"] .ghr-user-bubble {
+  align-self: stretch;
+  max-width: 100%;
+  background: #1e293b;
+  color: #93c5fd;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 12px;
+}
+#ghr-arena-drawer[data-view="terminal"] .ahr-event {
+  background: #111827;
+  border-color: #1f2937;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 11.5px;
+}
+#ghr-arena-drawer[data-view="terminal"] .ahr-event pre {
+  background: #090d16;
+  color: #cbd5e1;
+  border-color: #1e293b;
+}
+#ghr-arena-drawer[data-view="terminal"] .ahr-event code { color: #60a5fa; }
+#ghr-arena-drawer[data-view="terminal"] .ahr-event.final {
+  background: #131c31;
+  border-color: #3b82f6;
+  color: #f8fafc;
+}
+.ghr-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #64748b;
+  padding: 2px 4px;
+}
+.ghr-step-pill code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #3b66c4;
+  background: #eef4ff;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
 #ghr-panel-reopen {
   position: fixed;
   left: 12px;
@@ -1845,8 +1898,9 @@ const arenaState = {
   hydratedTasks: [...STARTER_TASKS],
   patients: [],
   provider: sessionStore.get('arena.provider', 'anthropic'),
-  model: sessionStore.get('arena.model', 'claude-sonnet-4-6'),
+  model: sessionStore.get('arena.model', ''),
   customModel: sessionStore.get('arena.customModel', ''),
+  panelView: 'chat', // 'chat' | 'terminal'
   baseUrl: sessionStore.get('arena.baseUrl', 'https://api.openai.com/v1'),
   apiKey: sessionStore.get('arena.apiKey', ''),
   ghrHarness: sessionStore.get('arena.ghrHarness', 'som-vision'),
@@ -2674,8 +2728,8 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
   if (!streamEl) return;
   const card = document.createElement('div');
   if (ev.type === 'status') {
-    card.className = 'ahr-event';
-    card.innerHTML = `<div style="color:#93c5fd;font-size:12px">⚡ ${esc(ev.text)}</div>`;
+    card.className = 'ahr-event ghr-ev-trace';
+    card.innerHTML = `<div style="color:#60a5fa;font-size:12px">⚡ ${esc(ev.text)}</div>`;
   } else if (ev.type === 'assistant_text') {
     card.className = 'ahr-event';
     const stepExcerpt = (ev.text || '').slice(0, 1200);
@@ -2684,7 +2738,7 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
         <span style="font-size:11px;color:#64748b;font-weight:600">Step ${ev.turn} · Agent</span>
         <button type="button" class="ghr-report-btn" data-open-flag="1" title="Report unsafe or inaccurate output">⚑ Report Output</button>
       </div>
-      <div style="white-space:pre-wrap;line-height:1.5;color:#1f2433">${esc(ev.text)}</div>
+      <div style="white-space:pre-wrap;line-height:1.5">${esc(ev.text)}</div>
       <div class="ar-flag-box" data-flag-form="1" hidden>
         <div style="font-size:11.5px;font-weight:750;color:#991b1b">Post-Deployment Safety Report</div>
         <div style="display:grid;grid-template-columns:1fr 96px;gap:6px">
@@ -2712,7 +2766,12 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
     `;
     bindInlineFlagForm(card, stepExcerpt);
   } else if (ev.type === 'tool_call') {
-    card.className = 'ahr-event call';
+    const compactStep = document.createElement('div');
+    compactStep.className = 'ghr-step-pill ghr-ev-chat-only';
+    compactStep.innerHTML = `<span>↳</span><code>${esc(ev.name)}</code>`;
+    streamEl.appendChild(compactStep);
+
+    card.className = 'ahr-event call ghr-ev-trace';
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <code style="color:#60a5fa;font-weight:700">${esc(ev.name)}</code>
@@ -2721,7 +2780,7 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
       <pre>${esc(JSON.stringify(ev.args || {}, null, 2))}</pre>
     `;
   } else if (ev.type === 'tool_result') {
-    card.className = `ahr-event ${ev.isError ? 'error' : 'result'}`;
+    card.className = `ahr-event ${ev.isError ? 'error' : 'result ghr-ev-trace'}`;
     const imgsHtml = (ev.images || []).map((img) => `
       <div>
         <div style="font-size:11px;color:#94a3b8;margin-top:6px">🖼️ ${esc(img.label || 'Diagnostic Medical Render')}</div>
@@ -3120,12 +3179,16 @@ function renderGhrDrawer() {
   const activeModelObj = prov.models.find((m) => m.id === arenaState.model);
   const chosenModelLabel = (arenaState.customModel || '').trim()
     || (activeModelObj ? activeModelObj.label.replace(/\s*\(.*?\)/g, '') : '');
+  dr.dataset.view = arenaState.panelView || 'chat';
 
   dr.innerHTML = `
     <div class="ghr-dr-head">
       <div class="ghr-head-left">
         <button type="button" class="ghr-icon-btn" id="ghr-back-home" title="Back to Healthcare Arena">← Arena</button>
-        <span style="font-size:12px;font-weight:700;color:#1d1d1f">${esc(platLabel)}</span>
+        <div class="ghr-seg" role="tablist" aria-label="Panel view">
+          <button type="button" class="${arenaState.panelView === 'chat' ? 'active' : ''}" data-panel-view="chat">Chat</button>
+          <button type="button" class="${arenaState.panelView === 'terminal' ? 'active' : ''}" data-panel-view="terminal">Terminal</button>
+        </div>
       </div>
       <div class="ghr-head-left">
         <button type="button" class="ghr-report-btn" id="ghr-open-report" title="Report unsafe or inaccurate model output">⚑ Report</button>
@@ -3196,6 +3259,7 @@ function renderGhrDrawer() {
         <div>
           <label class="ghr-light-label">Model</label>
           <select class="ghr-light-input" data-cfg="model">
+            <option value="" ${!arenaState.model ? 'selected' : ''}>Choose a model...</option>
             ${prov.models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
           </select>
         </div>
@@ -3297,6 +3361,16 @@ function renderGhrDrawer() {
   dr.querySelector('[data-cfg="model"]')?.addEventListener('change', refreshModelChip);
   dr.querySelector('[data-cfg="customModel"]')?.addEventListener('input', refreshModelChip);
 
+  for (const vb of dr.querySelectorAll('[data-panel-view]')) {
+    vb.addEventListener('click', () => {
+      arenaState.panelView = vb.dataset.panelView;
+      dr.dataset.view = arenaState.panelView;
+      for (const b of dr.querySelectorAll('[data-panel-view]')) {
+        b.classList.toggle('active', b === vb);
+      }
+    });
+  }
+
   dr.querySelector('#ghr-back-home')?.addEventListener('click', returnToArenaHome);
   dr.querySelector('#ghr-reset-branch')?.addEventListener('click', async () => {
     await ensureSandboxBranch(true);
@@ -3320,6 +3394,11 @@ function renderGhrDrawer() {
     const promptText = (arenaState.customPrompt || '').trim();
     if (!promptText) {
       dr.querySelector('[data-cfg="prompt"]')?.focus();
+      return;
+    }
+    if (!resolvedModel()) {
+      pop.hidden = false;
+      pop.querySelector('[data-cfg="model"]')?.focus();
       return;
     }
     if (!arenaState.apiKey.trim()) {
