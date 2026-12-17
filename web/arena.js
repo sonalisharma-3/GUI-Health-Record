@@ -19,16 +19,18 @@ import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-ru
 import { view } from '/shared/fhir.js';
 
 const ARENA_CSS = `
-/* ========== Arena Global Reset & Landing Page (Arena.ai Aesthetic) ========== */
+/* ========== Healthcare Arena (agenthealthrecord Terminal / Periwinkle / Lavender Aesthetic) ========== */
 #arena-home {
   position: fixed;
   inset: 0;
   z-index: 500;
-  background: #faf9f7;
-  color: #18181b;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  background-color: #ffffff;
+  background-image: radial-gradient(#dce4f0 1.1px, transparent 1.1px);
+  background-size: 22px 22px;
+  color: #1f2433;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -39,16 +41,36 @@ const ARENA_CSS = `
 #arena-home *, #ahr-workspace *, #ghr-arena-drawer *, #arena-auth-modal * {
   box-sizing: border-box;
 }
+.ar-tdots { display: inline-flex; gap: 6px; align-items: center; }
+.ar-tdot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ar-tdot.r { background: #ff5f56; }
+.ar-tdot.y { background: #ffbd2e; }
+.ar-tdot.g { background: #27c93f; }
+.ar-status-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block;
+  box-shadow: 0 0 0 3px rgba(34,197,94,0.16);
+}
+@keyframes arBlink {
+  0%, 42% { opacity: 1; }
+  48%, 88% { opacity: 0; }
+  94%, 100% { opacity: 1; }
+}
+.ar-cursor {
+  display: inline-block; width: 10px; height: 0.85em;
+  background: #85B5FF; vertical-align: -2px; margin-left: 5px;
+  border-radius: 2px; animation: arBlink 1.1s ease-in-out infinite;
+}
 
-/* Top Navbar */
+/* Top Navbar (Frosted white + terminal path + dark active pill with blue > caret) */
 .ar-topbar {
-  height: 56px;
-  background: #ffffff;
-  border-bottom: 1px solid #e6e4df;
+  height: 58px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #dfe5f0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  padding: 0 20px;
   gap: 12px;
   flex-shrink: 0;
 }
@@ -61,59 +83,77 @@ const ARENA_CSS = `
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
-  color: #3f3f46;
+  border: 1px solid #d5deec;
+  background: #f8fafd;
+  color: #334155;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.ar-icon-btn:hover { background: #f4f4f5; }
+.ar-icon-btn:hover { background: #ffffff; border-color: #85B5FF; }
 .ar-brand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 21px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #18181b;
+  color: #334155;
   cursor: pointer;
   user-select: none;
 }
+.ar-term-path {
+  background: #f6f8fb;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 3px 9px;
+  color: #1f2433;
+  font-weight: 700;
+}
 .ar-brand-sub {
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
   font-size: 11px;
-  font-weight: 600;
-  color: #52525b;
-  background: #f4f3ef;
-  border: 1px solid #e4e2dc;
+  font-weight: 700;
+  color: #3b66c4;
+  background: #eef6ff;
+  border: 1px solid #cfe2ff;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 6px;
 }
 .ar-top-tabs {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  background: #f4f6fa;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid #e2e7f1;
 }
 .ar-top-tab {
-  padding: 7px 15px;
-  border-radius: 9px;
+  padding: 6px 14px;
+  border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
-  color: #52525b;
-  font-size: 13.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-.ar-top-tab:hover { color: #18181b; background: #f4f3ef; }
-.ar-top-tab.active {
-  background: #f5f3ee;
-  border-color: #27272a;
-  color: #18181b;
+  color: #334155;
+  font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ar-top-tab:hover { background: #ffffff; border-color: #d5deec; color: #1d1d1f; }
+.ar-top-tab.active {
+  background: #1d1d1f;
+  border-color: #1d1d1f;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+}
+.ar-top-tab.active::before {
+  content: ">";
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  color: #85B5FF;
+  font-weight: 800;
+  margin-right: 5px;
 }
 .ar-top-right {
   display: flex;
@@ -122,22 +162,22 @@ const ARENA_CSS = `
 }
 .ar-search {
   height: 34px;
-  width: 190px;
+  width: 185px;
   padding: 0 11px;
   border-radius: 8px;
-  border: 1px solid #e4e4e7;
-  background: #fafafa;
-  color: #18181b;
+  border: 1px solid #d5deec;
+  background: #f8fafd;
+  color: #1f2433;
   font-size: 13px;
 }
-.ar-search:focus { outline: 2px solid #2563eb; background: #fff; }
+.ar-search:focus { outline: 2px solid #85B5FF; background: #ffffff; border-color: #6ea4ff; }
 .ar-btn {
-  height: 35px;
+  height: 34px;
   padding: 0 14px;
   border-radius: 9px;
-  border: 1px solid #d4d4d8;
-  background: #ffffff;
-  color: #18181b;
+  border: 1px solid #d5deec;
+  background: #f8fafd;
+  color: #1d1d1f;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -145,21 +185,22 @@ const ARENA_CSS = `
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  transition: all 0.14s ease;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  transition: all 0.15s ease;
 }
-.ar-btn:hover { background: #f4f4f5; border-color: #a1a1aa; }
+.ar-btn:hover { background: #ffffff; border-color: #85B5FF; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(133,181,255,0.18); }
 .ar-btn.dark {
-  background: #18181b;
-  border-color: #18181b;
+  background: #1d1d1f;
+  border-color: #1d1d1f;
   color: #ffffff;
 }
-.ar-btn.dark:hover { background: #27272a; }
+.ar-btn.dark:hover { background: #2c2c30; border-color: #2c2c30; }
 .ar-btn.blue {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: #6ea4ff;
+  border-color: #5b96fc;
   color: #ffffff;
 }
-.ar-btn.blue:hover { background: #1d4ed8; }
+.ar-btn.blue:hover { background: #4f8ef7; }
 
 /* Body Layout with Left Rail */
 .ar-body {
@@ -168,20 +209,22 @@ const ARENA_CSS = `
   overflow: hidden;
 }
 .ar-sidebar {
-  width: 228px;
-  background: #faf9f7;
-  border-right: 1px solid #e6e4df;
+  width: 236px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-right: 1px dashed #d8e0ee;
   padding: 14px 10px 24px;
   overflow-y: auto;
   flex-shrink: 0;
 }
 .ar-sidebar.collapsed { display: none; }
 .ar-nav-group {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #71717a;
+  color: #64748b;
   padding: 14px 10px 6px;
 }
 .ar-nav-item {
@@ -192,67 +235,85 @@ const ARENA_CSS = `
   gap: 8px;
   padding: 7px 10px;
   border-radius: 8px;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
-  color: #3f3f46;
-  font-size: 13.5px;
+  color: #334155;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
+  transition: all 0.14s ease;
 }
-.ar-nav-item:hover { background: #efede8; color: #18181b; }
+.ar-nav-item:hover { background: #eef6ff; color: #1d1d1f; border-color: #dbeafe; }
 .ar-nav-item.active {
-  background: #edeae2;
-  color: #18181b;
+  background: #1d1d1f;
+  color: #ffffff;
   font-weight: 600;
+  border-color: #1d1d1f;
+}
+.ar-nav-item.active .ar-nav-pill {
+  background: rgba(133, 181, 255, 0.22);
+  border-color: rgba(133, 181, 255, 0.4);
+  color: #ABD1FF;
 }
 .ar-nav-pill {
-  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 10.5px;
   padding: 1px 6px;
-  border-radius: 6px;
-  background: #ffffff;
-  border: 1px solid #e4e2dc;
-  color: #52525b;
+  border-radius: 5px;
+  background: #f4f7fc;
+  border: 1px solid #dce4f2;
+  color: #3b66c4;
+  font-weight: 600;
 }
 
 /* Main Scroll Canvas */
 .ar-main {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 28px 60px;
+  padding: 20px 28px 64px;
 }
 .ar-container {
-  max-width: 1360px;
+  max-width: 1320px;
   margin: 0 auto;
 }
 
-/* Platform Picker Hero Cards */
+/* Terminal-Window Hero + Platform Picker Cards */
 .ar-hero-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #d8e0ee;
   flex-wrap: wrap;
 }
 .ar-hero-title {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  margin: 0 0 2px;
-  color: #18181b;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 3px;
+  color: #6ea4ff;
+  line-height: 1.18;
+}
+.ar-hero-prompt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  color: #85B5FF;
+  font-weight: 700;
+  margin-right: 6px;
 }
 .ar-hero-sub {
   margin: 0;
-  color: #52525b;
+  color: #6e6e73;
   font-size: 13.5px;
 }
 .ar-platforms-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: 18px;
+  margin-bottom: 24px;
 }
 @media (max-width: 980px) {
   .ar-platforms-grid, .ar-lb-grid { grid-template-columns: 1fr !important; }
@@ -260,62 +321,84 @@ const ARENA_CSS = `
 }
 .ar-plat-card {
   background: #ffffff;
-  border: 1px solid #e4e2dc;
-  border-radius: 14px;
-  padding: 14px 18px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  border: 1px solid #d7dfed;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05), 0 2px 6px rgba(15, 23, 42, 0.02);
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 .ar-plat-card:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  border-color: #85B5FF;
+  box-shadow: 0 16px 40px rgba(110, 164, 255, 0.14);
+  transform: translateY(-1px);
 }
-.ar-plat-card.ahr { border-top: 3px solid #2563eb; }
-.ar-plat-card.ghr { border-top: 3px solid #18181b; }
+.ar-term-bar {
+  background: #f6f8fb;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 11.5px;
+  color: #475467;
+}
+.ar-plat-card.ahr .ar-term-bar { background: linear-gradient(90deg, #eef6ff, #f6f9ff); }
+.ar-plat-card.ghr .ar-term-bar { background: linear-gradient(90deg, #faf5fd, #f8f6fc); }
+.ar-plat-inner {
+  padding: 15px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
 .ar-plat-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 .ar-plat-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #2563eb;
-  margin-bottom: 3px;
+  letter-spacing: 0.04em;
+  color: #3b66c4;
+  margin-bottom: 2px;
 }
-.ar-plat-card.ghr .ar-plat-kicker { color: #52525b; }
+.ar-plat-card.ghr .ar-plat-kicker { color: #7e3af2; }
 .ar-plat-name {
-  font-size: 20px;
-  font-weight: 700;
-  color: #18181b;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1d1d1f;
   margin: 0;
 }
 .ar-plat-desc {
   margin: 0;
-  color: #52525b;
-  font-size: 13.5px;
+  color: #4b5563;
+  font-size: 13px;
   line-height: 1.5;
 }
 .ar-stat-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 .ar-stat-chip {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 12px;
+  background: #f8fafd;
+  border: 1px solid #dce4f2;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 11.5px;
   color: #334155;
 }
-.ar-stat-chip b { color: #0f172a; font-weight: 700; }
+.ar-plat-card.ghr .ar-stat-chip { background: #faf5fd; border-color: #e7d0f2; }
+.ar-stat-chip b { color: #1d1d1f; font-weight: 700; }
 .ar-plat-launch-row {
   display: flex;
   align-items: center;
@@ -325,110 +408,114 @@ const ARENA_CSS = `
 }
 .ar-plat-task-sel {
   flex: 1;
-  height: 38px;
+  height: 36px;
   border-radius: 9px;
-  border: 1px solid #e4e4e7;
-  background: #fafafa;
+  border: 1px solid #d5deec;
+  background: #f8fafd;
   padding: 0 10px;
   font-size: 12.5px;
-  color: #27272a;
+  color: #1f2433;
   min-width: 0;
 }
 .ar-launch-cta {
-  height: 38px;
+  height: 36px;
   padding: 0 16px;
   border-radius: 9px;
-  border: none;
-  font-size: 13.5px;
-  font-weight: 600;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   white-space: nowrap;
+  transition: all 0.15s ease;
 }
-.ar-launch-cta.ahr { background: #2563eb; color: #fff; }
-.ar-launch-cta.ahr:hover { background: #1d4ed8; }
-.ar-launch-cta.ghr { background: #18181b; color: #fff; }
-.ar-launch-cta.ghr:hover { background: #27272a; }
+.ar-launch-cta.ahr { background: #1d1d1f; color: #ffffff; border-color: #1d1d1f; }
+.ar-launch-cta.ahr:hover { background: #2c2c30; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(110,164,255,0.28); }
+.ar-launch-cta.ghr { background: #faf5fd; color: #1d1d1f; border-color: #d6b6ea; }
+.ar-launch-cta.ghr:hover { background: #f3e4fb; border-color: #b784dc; transform: translateY(-1px); }
 
-/* Agent Arenas Side-by-Side Leaderboard Cards (Exact Arena.ai / Screenshot Layout) */
+/* Side-by-Side Leaderboard Terminal Cards */
 .ar-section-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 8px 0 16px;
+  margin: 6px 0 14px;
   flex-wrap: wrap;
 }
 .ar-section-title {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 24px;
-  font-weight: 500;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   margin: 0;
-  color: #18181b;
+  color: #1d1d1f;
 }
 .ar-metric-toggle {
   display: inline-flex;
-  background: #efede8;
+  background: #f4f6fa;
   padding: 3px;
   border-radius: 9px;
-  border: 1px solid #e2dfd7;
+  border: 1px solid #e2e7f1;
 }
 .ar-metric-toggle button {
   border: none;
   background: transparent;
   padding: 5px 12px;
   border-radius: 7px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  color: #52525b;
+  color: #475467;
   cursor: pointer;
 }
 .ar-metric-toggle button.active {
-  background: #ffffff;
-  color: #18181b;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  background: #1d1d1f;
+  color: #ffffff;
 }
 .ar-lb-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin-bottom: 26px;
+  gap: 18px;
+  margin-bottom: 24px;
 }
 .ar-lb-card {
   background: #ffffff;
-  border: 1px solid #e6e4df;
+  border: 1px solid #d7dfed;
   border-radius: 16px;
-  padding: 22px 24px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+.ar-lb-body {
+  padding: 18px 20px 20px;
 }
 .ar-lb-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .ar-lb-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #18181b;
-  margin: 0 0 3px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1d1d1f;
+  margin: 0 0 2px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .ar-lb-sub {
   margin: 0;
-  font-size: 13px;
-  color: #71717a;
+  font-size: 12.5px;
+  color: #6e6e73;
 }
 
-/* Vertical Blue Bar Chart with 95% CI Whiskers */
+/* Vertical Periwinkle / Lavender Bar Chart with 95% CI Whiskers */
 .ar-vchart {
   position: relative;
-  height: 196px;
+  height: 192px;
   padding: 14px 6px 34px 38px;
   margin-bottom: 14px;
   user-select: none;
@@ -446,7 +533,7 @@ const ARENA_CSS = `
 }
 .ar-vchart-line {
   position: relative;
-  border-bottom: 1px dashed #e5e7eb;
+  border-bottom: 1px dashed #e2e8f0;
   width: 100%;
   height: 0;
 }
@@ -456,8 +543,9 @@ const ARENA_CSS = `
   top: -8px;
   width: 32px;
   text-align: right;
-  font-size: 11px;
-  color: #a1a1aa;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: #94a3b8;
   font-variant-numeric: tabular-nums;
 }
 .ar-vchart-bars {
@@ -481,16 +569,19 @@ const ARENA_CSS = `
 }
 .ar-vbar-fill {
   width: min(28px, 72%);
-  background: #2b8eff;
-  border-radius: 5px 5px 0 0;
-  transition: height 0.25s ease, background 0.15s ease;
+  background: linear-gradient(180deg, #6ea4ff 0%, #85B5FF 100%);
+  border-radius: 6px 6px 0 0;
+  transition: height 0.25s ease, filter 0.15s ease;
   position: relative;
 }
-.ar-vbar-col:hover .ar-vbar-fill { background: #1d4ed8; }
+.ar-lb-card.ghr-card .ar-vbar-fill {
+  background: linear-gradient(180deg, #b993e8 0%, #d4b6f5 100%);
+}
+.ar-vbar-col:hover .ar-vbar-fill { filter: brightness(0.92); }
 .ar-vbar-ci {
   position: absolute;
   width: 1.5px;
-  background: #64748b;
+  background: #475569;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -501,7 +592,7 @@ const ARENA_CSS = `
   left: -4px;
   width: 9.5px;
   height: 1.5px;
-  background: #64748b;
+  background: #475569;
 }
 .ar-vbar-ci::before { top: 0; }
 .ar-vbar-ci::after { bottom: 0; }
@@ -516,11 +607,12 @@ const ARENA_CSS = `
   display: none;
   position: absolute;
   bottom: calc(100% + 4px);
-  background: #18181b;
+  background: #1d1d1f;
   color: #fff;
-  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
   font-weight: 600;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border-radius: 6px;
   white-space: nowrap;
   z-index: 10;
@@ -532,62 +624,66 @@ const ARENA_CSS = `
 .ar-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .ar-table th {
   text-align: right;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #71717a;
+  color: #64748b;
   padding: 6px 6px 10px;
-  border-bottom: 1px solid #f1f0ec;
+  border-bottom: 1px dashed #dfe5f0;
 }
 .ar-table th:first-child { text-align: left; }
 .ar-table td {
-  padding: 9px 6px;
-  border-bottom: 1px solid #f5f4f0;
+  padding: 8.5px 6px;
+  border-bottom: 1px solid #f1f5f9;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: #27272a;
+  color: #1f2433;
 }
 .ar-table tr:last-child td { border-bottom: none; }
-.ar-table tr:hover td { background: #faf9f5; }
+.ar-table tr:hover td { background: #f8fbff; }
 .ar-table td:first-child { text-align: left; }
 .ar-model-cell {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 .ar-rank {
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
   font-weight: 700;
-  color: #52525b;
+  color: #475467;
+  background: #f4f6fa;
   flex-shrink: 0;
 }
-.ar-rank.r1 { background: #f5d061; color: #422006; }
-.ar-rank.r2 { background: #e4e4e7; color: #27272a; }
-.ar-rank.r3 { background: #dfb082; color: #431407; }
+.ar-rank.r1 { background: #eef6ff; color: #1d4ed8; border: 1px solid #ABD1FF; }
+.ar-rank.r2 { background: #faf5fd; color: #6d28d9; border: 1px solid #E7D0F2; }
+.ar-rank.r3 { background: #fff1f2; color: #be123c; border: 1px solid #FFDEDE; }
 .ar-model-name {
-  font-weight: 500;
-  color: #18181b;
+  font-weight: 600;
+  color: #1d1d1f;
 }
 .ar-model-tag {
-  font-size: 10.5px;
-  color: #2563eb;
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: #3b66c4;
+  background: #eef6ff;
+  border: 1px solid #cfe2ff;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 5px;
 }
-.ar-score-strong { font-weight: 700; color: #18181b; }
+.ar-score-strong { font-weight: 800; color: #1d1d1f; }
 
 /* Tools Explorer Grid on Landing Page */
 .ar-tools-grid {
@@ -597,14 +693,15 @@ const ARENA_CSS = `
 }
 .ar-tool-tile {
   background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 11px;
+  border: 1px solid #dce4f2;
+  border-radius: 12px;
   padding: 13px 15px;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.03);
 }
 .ar-tool-tile h4 {
   margin: 0 0 5px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   color: #1e3a8a;
 }
 
@@ -1163,7 +1260,15 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
   }).join('');
 
   return `
-    <section class="ar-lb-card" data-testid="leaderboard-${platformKey}-${categoryId.toLowerCase()}">
+    <section class="ar-lb-card ${platformKey === 'ghr' ? 'ghr-card' : 'ahr-card'}" data-testid="leaderboard-${platformKey}-${categoryId.toLowerCase()}">
+      <div class="ar-term-bar">
+        <span style="display:inline-flex;align-items:center;gap:8px">
+          <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+          <span>~/leaderboard/${platformKey === 'ahr' ? 'ahr-v2' : 'ghr-gui'}/${categoryId.toLowerCase()}</span>
+        </span>
+        <span class="ar-brand-sub" style="${platformKey === 'ghr' ? 'background:#faf5fd;border-color:#E7D0F2;color:#6d28d9' : ''}">${platformKey === 'ahr' ? '78 MCP Tools' : '13 GUI Apps'}</span>
+      </div>
+      <div class="ar-lb-body">
       <div class="ar-lb-head">
         <div>
           <h3 class="ar-lb-title"><span>${icon}</span> ${esc(title)}</h3>
@@ -1191,6 +1296,7 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
         </thead>
         <tbody>${rowsHtml}</tbody>
       </table>
+      </div>
     </section>
   `;
 }
@@ -1257,62 +1363,78 @@ function renderArenaHome() {
   const platformPickerHtml = `
     <div class="ar-hero-header">
       <div>
-        <h1 class="ar-hero-title">Healthcare Agent Arenas</h1>
+        <h1 class="ar-hero-title"><span class="ar-hero-prompt">&gt;</span>Healthcare Agent Arena<span class="ar-cursor"></span></h1>
         <p class="ar-hero-sub">${esc(ARENA_META.subtitle)}</p>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#52525b">
-        <span style="background:#fff;border:1px solid #e4e2dc;padding:5px 11px;border-radius:999px"><b>2,700</b> Paired Runs · <b>150</b> Clinical Tasks · <b>BYOK</b> Live Sandbox</span>
+      <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#475467;font-family:ui-monospace,Menlo,monospace">
+        <span style="background:#f6f8fb;border:1px solid #dce4f2;padding:5px 11px;border-radius:7px"><span class="ar-status-dot" style="margin-right:6px"></span><b>2,700</b> paired runs · <b>150</b> clinical tasks · <b>BYOK</b> live sandbox</span>
       </div>
     </div>
 
     <div class="ar-platforms-grid">
       <div class="ar-plat-card ahr">
-        <div class="ar-plat-top">
-          <div>
-            <div class="ar-plat-kicker">Agent-Native Clinical OS · 78 MCP Tools</div>
-            <h2 class="ar-plat-name">Agent Health Record (AHR v2)</h2>
+        <div class="ar-term-bar">
+          <span style="display:inline-flex;align-items:center;gap:8px">
+            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+            <span>~/arena/agent-health-record-v2</span>
+          </span>
+          <span class="ar-brand-sub">94.0% Peak · 11.3× Faster</span>
+        </div>
+        <div class="ar-plat-inner">
+          <div class="ar-plat-top">
+            <div>
+              <div class="ar-plat-kicker">Agent-Native Clinical OS · 78 MCP Tools</div>
+              <h2 class="ar-plat-name">Agent Health Record (AHR v2)</h2>
+            </div>
           </div>
-          <span class="ar-brand-sub" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8">94.0% Peak · 11.3× Faster</span>
-        </div>
-        <p class="ar-plat-desc">
-          Live agent-native hospital platform uniting <b>78 domain-specialized MCP tools</b> built by Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra &amp; Claude Fable 5.2 over synthetic FHIR records, DICOM CT/CXR slices, gigapixel WSI pathology &amp; 12-lead ECGs.
-        </p>
-        <div class="ar-stat-strip">
-          <span class="ar-stat-chip"><b>78</b> Curated MCP Tools</span>
-          <span class="ar-stat-chip"><b>2.6–11.6</b> Calls/Task</span>
-          <span class="ar-stat-chip"><b>21s–38s</b> Median Frontier Latency</span>
-          <span class="ar-stat-chip"><b>BYOK</b> Model + Harness Picker</span>
-        </div>
-        <div class="ar-plat-launch-row">
-          <select class="ar-plat-task-sel" data-plat-task="ahr" aria-label="Choose starter task for AHR">${taskOptions}</select>
-          <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr" data-testid="launch-ahr-btn">
-            Enter Live AHR →
-          </button>
+          <p class="ar-plat-desc">
+            Live agent-native hospital platform uniting <b>78 domain-specialized MCP tools</b> built by Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra &amp; Claude Fable 5.2 over synthetic FHIR records, DICOM CT/CXR slices, gigapixel WSI pathology &amp; 12-lead ECGs.
+          </p>
+          <div class="ar-stat-strip">
+            <span class="ar-stat-chip"><b>78</b> Curated MCP Tools</span>
+            <span class="ar-stat-chip"><b>2.6–11.6</b> Calls/Task</span>
+            <span class="ar-stat-chip"><b>21s–38s</b> Frontier Latency</span>
+            <span class="ar-stat-chip"><b>BYOK</b> Model + Harness</span>
+          </div>
+          <div class="ar-plat-launch-row">
+            <select class="ar-plat-task-sel" data-plat-task="ahr" aria-label="Choose starter task for AHR">${taskOptions}</select>
+            <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr" data-testid="launch-ahr-btn">
+              &gt; Enter Live AHR →
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="ar-plat-card ghr">
-        <div class="ar-plat-top">
-          <div>
-            <div class="ar-plat-kicker">Browser GUI Workstation · 13 Hospital Apps</div>
-            <h2 class="ar-plat-name">GUI Health Record (GHR)</h2>
+        <div class="ar-term-bar">
+          <span style="display:inline-flex;align-items:center;gap:8px">
+            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+            <span>~/arena/gui-health-record</span>
+          </span>
+          <span class="ar-brand-sub" style="background:#faf5fd;border-color:#E7D0F2;color:#6d28d9">71.3% Peak CUA · Full Desktop</span>
+        </div>
+        <div class="ar-plat-inner">
+          <div class="ar-plat-top">
+            <div>
+              <div class="ar-plat-kicker">Browser GUI Workstation · 13 Hospital Apps</div>
+              <h2 class="ar-plat-name">GUI Health Record (GHR)</h2>
+            </div>
           </div>
-          <span class="ar-brand-sub">71.3% Peak CUA · Full Desktop</span>
-        </div>
-        <p class="ar-plat-desc">
-          Full graphical hospital desktop spanning <b>EHR, Diagnostic PACS, WSI Digital Pathology, Pharmacy, LIS, Bed Board, Central Station RPM, Payer &amp; Patient Portal</b> over the exact same synthetic patients and medical images.
-        </p>
-        <div class="ar-stat-strip">
-          <span class="ar-stat-chip"><b>13</b> Standards-Compliant GUIs</span>
-          <span class="ar-stat-chip"><b>Set-of-Marks</b> + Live AI Cursor</span>
-          <span class="ar-stat-chip"><b>FHIR R4/R5</b> · DICOMweb · HL7 v2</span>
-          <span class="ar-stat-chip"><b>BYOK</b> Vision &amp; DOM Harnesses</span>
-        </div>
-        <div class="ar-plat-launch-row">
-          <select class="ar-plat-task-sel" data-plat-task="ghr" aria-label="Choose starter task for GHR">${taskOptions}</select>
-          <button type="button" class="ar-launch-cta ghr" data-launch-platform="ghr" data-testid="launch-ghr-btn">
-            Enter Live GHR →
-          </button>
+          <p class="ar-plat-desc">
+            Full graphical hospital desktop spanning <b>EHR, Diagnostic PACS, WSI Digital Pathology, Pharmacy, LIS, Bed Board, Central Station RPM, Payer &amp; Patient Portal</b> over the exact same synthetic patients and medical images.
+          </p>
+          <div class="ar-stat-strip">
+            <span class="ar-stat-chip"><b>13</b> Clinical GUIs</span>
+            <span class="ar-stat-chip"><b>Set-of-Marks</b> + Live Cursor</span>
+            <span class="ar-stat-chip"><b>FHIR R4/R5</b> · DICOMweb · HL7</span>
+            <span class="ar-stat-chip"><b>BYOK</b> Vision &amp; DOM</span>
+          </div>
+          <div class="ar-plat-launch-row">
+            <select class="ar-plat-task-sel" data-plat-task="ghr" aria-label="Choose starter task for GHR">${taskOptions}</select>
+            <button type="button" class="ar-launch-cta ghr" data-launch-platform="ghr" data-testid="launch-ghr-btn">
+              &gt; Enter Live GHR →
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1491,9 +1613,10 @@ function renderArenaHome() {
       <div class="ar-brand-wrap">
         <button type="button" class="ar-icon-btn" id="ar-toggle-sidebar" aria-label="Toggle leaderboards sidebar" title="Toggle sidebar">☰</button>
         <div class="ar-brand" id="ar-logo-home">
-          ${arenaLogoSvg(22)}
-          <span>Arena</span>
-          <span class="ar-brand-sub">GHR &amp; AHR</span>
+          <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+          <span class="ar-status-dot"></span>
+          <span class="ar-term-path">~/healthcare-arena</span>
+          <span class="ar-brand-sub">GHR vs. AHR</span>
         </div>
       </div>
       <nav class="ar-top-tabs" aria-label="Arena views">
@@ -1504,8 +1627,8 @@ function renderArenaHome() {
       </nav>
       <div class="ar-top-right">
         <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
-        <button type="button" class="ar-btn" data-launch-platform="ghr">🖥️ Live GHR</button>
-        <button type="button" class="ar-btn dark" data-launch-platform="ahr">+ Live AHR</button>
+        <button type="button" class="ar-btn" data-launch-platform="ghr">Live GHR</button>
+        <button type="button" class="ar-btn dark" data-launch-platform="ahr">&gt; Live AHR</button>
       </div>
     </header>
     <div class="ar-body">
@@ -2376,20 +2499,23 @@ export async function initArena(hooks) {
   const askedPlatform = params.get('platform');
   const inviteHash = /^#invite=/.test(window.location.hash);
   const curAuth = hooks.getAuthMode?.() || {};
-  const classicLock = params.get('classic') === '1' || inviteHash || (curAuth.restricted && !params.has('arena') && !askedPlatform);
+  const isArenaHost = /arena/i.test(window.location.hostname);
+  const wantsArena = isArenaHost || params.get('arena') === '1' || askedPlatform === 'ahr' || askedPlatform === 'ghr';
+  const classicLock = !wantsArena || params.get('classic') === '1' || inviteHash || (curAuth.restricted && !params.has('arena') && !askedPlatform);
 
   if (classicLock) {
-    // Allow existing e2e / invite tests (?classic=1 or #invite=...) to use the classic sign-in screen directly
-    ensureGhrMenubarControls();
+    // Direct platform hosts (agent-health-record.web.app, gui-health-record.web.app) stay on their direct workstation UI
     return false;
   }
+
+  document.title = 'Healthcare Agent Arena · GHR vs. AHR';
 
   if (askedPlatform === 'ahr' || askedPlatform === 'ghr') {
     await enterPlatform(askedPlatform);
     return true;
   }
 
-  // Default First Page: Show the Arena Home (Platform Picker + Side-by-Side GHR & AHR Leaderboards)!
+  // Default First Page on healthcarearena.web.app: Show the Healthcare Agent Arena!
   document.getElementById('arena-home').hidden = false;
   renderArenaHome();
   ensureGhrMenubarControls();
