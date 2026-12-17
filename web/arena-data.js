@@ -468,11 +468,11 @@ export const TOOL_LINEAGE_SUMMARY = [
 // 3) PhysicianBench external benchmark (sonalisharma-3/external-benchmark-results)
 export const BENCHMARK_SUITES = [
   {
-    id: 'arena150',
-    label: 'Clinical 150 Held-Out',
+    id: 'mimic_iv_agent',
+    label: 'MIMIC-IV-Agent',
     badge: '150 tasks',
     defaultMetric: 'pass_pct',
-    desc: '150 paired held-out clinical tasks evaluated across 9 frontier models on Agent Health Record vs. GUI Health Record.',
+    desc: '150 paired held-out clinical tasks evaluated across 9 frontier models on GUI Health Record vs. Agent Health Record.',
     rows: [
       { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrN: 150, ghrN: 150, ahrPass: 94.0, ghrPass: 64.0, ahrComp: 96.7, ghrComp: 74.7, ahrSec: 35, ghrSec: 398 },
       { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 94.0, ghrPass: 70.0, ahrComp: 96.9, ghrComp: 77.2, ahrSec: 116, ghrSec: 526 },

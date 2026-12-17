@@ -498,6 +498,117 @@ const ARENA_CSS = `
   line-height: 1.4;
 }
 
+.ar-p3-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px 22px 22px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.04);
+  margin-bottom: 20px;
+}
+.ar-p3-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ar-p3-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+.ar-p3-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ar-p3-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.ar-p3-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1060px) {
+  .ar-p3-grid { grid-template-columns: 1fr; }
+}
+.ar-p3-box {
+  background: #f9fbfe;
+  border: 1px solid #e6edf7;
+  border-radius: 12px;
+  padding: 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.ar-p3-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1d1d1f;
+  margin-bottom: 2px;
+}
+.ar-p3-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ar-p3-mname {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1f2433;
+}
+.ar-p3-mleft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-p3-nums {
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.ar-p3-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ar-p3-track {
+  width: 100%;
+  height: 8px;
+  background: #eaf0f8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ar-p3-fill-ghr {
+  height: 100%;
+  background: #FF0A23;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.ar-p3-fill-ahr {
+  height: 100%;
+  background: #84C6FA;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
 .ar-cat-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1347,7 +1458,7 @@ const sessionStore = {
 
 const arenaState = {
   topTab: 'home', // 'home' | 'leaderboard' | 'about'
-  suiteId: 'arena150', // 'arena150' | 'health_cua' | 'physicianbench'
+  suiteId: 'mimic_iv_agent', // 'mimic_iv_agent' | 'health_cua' | 'physicianbench'
   metric: 'pass_pct', // 'pass_pct' | 'completion_pct'
   searchQuery: '',
   sidebarOpen: true,
@@ -1632,49 +1743,42 @@ function renderArenaHome() {
       </div>
     `;
   } else if (arenaState.topTab === 'leaderboard') {
-    const q = arenaState.searchQuery.trim().toLowerCase();
     const useComp = arenaState.metric === 'completion_pct';
-    const metricLabel = useComp ? 'Completion %' : 'Success %';
+    const metricTitle = useComp ? 'Completion Score (%)' : 'Task Success Rate (%)';
+    const panelPrefixes = ['A.', 'B.', 'C.'];
 
-    const ahrRows = suite.rows
-      .filter((m) => m.ahrN > 0)
-      .map((m) => {
-        const val = useComp ? m.ahrComp : m.ahrPass;
-        return {
-          id: m.id, name: m.name, provider: m.provider, n: m.ahrN,
-          pass_pct: m.ahrPass, completion_pct: m.ahrComp, ci_95: 3.5, avg_sec: m.ahrSec,
-          categories: { [suite.id]: { pass_pct: m.ahrPass, comp_pct: m.ahrComp } },
-          _val: val,
-        };
-      });
+    const panelsHtml = BENCHMARK_SUITES.map((s, sIdx) => {
+      const sorted = [...s.rows].sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1));
+      const rowsHtml = sorted.map((m) => {
+        const gVal = useComp ? m.ghrComp : m.ghrPass;
+        const aVal = useComp ? m.ahrComp : m.ahrPass;
+        const gPct = gVal != null ? Math.round(gVal) : null;
+        const aPct = aVal != null ? Math.round(aVal) : null;
+        const gStr = gPct != null ? `${gPct}%` : 'n/a';
+        const aStr = aPct != null ? `${aPct}%` : 'n/a';
+        return `
+          <div class="ar-p3-row">
+            <div class="ar-p3-mname">
+              <span class="ar-p3-mleft">${providerLogoSvg(m.provider, 14)}<span>${esc(m.name)}</span></span>
+              <span class="ar-p3-nums"><span style="color:#FF0A23">${gStr}</span> &rarr; <span style="color:#5baaf7">${aStr}</span></span>
+            </div>
+            <div class="ar-p3-bars">
+              <div class="ar-p3-track"><div class="ar-p3-fill-ghr" style="width:${gPct ?? 0}%"></div></div>
+              <div class="ar-p3-track"><div class="ar-p3-fill-ahr" style="width:${aPct ?? 0}%"></div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      const countNum = s.id === 'physicianbench' ? '100' : '150';
+      return `
+        <div class="ar-p3-box">
+          <div class="ar-p3-title">${panelPrefixes[sIdx] || ''} ${esc(s.label)} (${countNum})</div>
+          ${rowsHtml}
+        </div>
+      `;
+    }).join('');
 
-    const ghrRows = suite.rows
-      .filter((m) => m.ghrN > 0 && (useComp ? m.ghrComp != null : m.ghrPass != null))
-      .map((m) => {
-        const val = useComp ? m.ghrComp : m.ghrPass;
-        return {
-          id: m.id, name: m.name, provider: m.provider, n: m.ghrN,
-          pass_pct: m.ghrPass, completion_pct: m.ghrComp, ci_95: 4.5, avg_sec: m.ghrSec,
-          categories: { [suite.id]: { pass_pct: m.ghrPass, comp_pct: m.ghrComp } },
-          _val: val,
-        };
-      });
-
-    const topAhr = [...ahrRows].sort((a, b) => b._val - a._val || a.avg_sec - b.avg_sec)[0];
-    const topGhr = [...ghrRows].sort((a, b) => b._val - a._val || a.avg_sec - b.avg_sec)[0];
-
-    const suitePillsHtml = `
-      <div class="ar-cat-strip">
-        ${BENCHMARK_SUITES.map((s) => `
-          <button type="button" class="ar-btn ${arenaState.suiteId === s.id ? 'dark' : ''}" data-suite="${s.id}">
-            ${esc(s.label)} <span style="opacity:0.75;font-family:ui-monospace,Menlo,monospace;font-size:11px">${esc(s.badge)}</span>
-          </button>
-        `).join('')}
-      </div>
-    `;
-
-    const summaryTableRows = suite.rows
-      .filter((m) => !q || m.name.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q))
+    const summaryTableRows = [...suite.rows]
       .sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1))
       .map((m, idx) => {
         const gVal = useComp ? m.ghrComp : m.ghrPass;
@@ -1685,8 +1789,7 @@ function renderArenaHome() {
         return `
           <tr>
             <td><span class="ar-rank ${idx < 3 ? `r${idx + 1}` : ''}">${idx + 1}</span></td>
-            <td style="text-align:left"><div class="ar-model-cell">${providerLogoSvg(m.provider, 16)} <span class="ar-model-name">${esc(m.name)}</span></div></td>
-            <td style="color:#6e6e73;font-size:12px">${m.ahrN} / ${m.ghrN}</td>
+            <td style="text-align:left"><div class="ar-model-cell">${providerLogoSvg(m.provider, 15)} <span class="ar-model-name">${esc(m.name)}</span></div></td>
             <td>${hasG ? `${gVal.toFixed(1)}%` : '-'}</td>
             <td class="ar-score-strong" style="color:#2563eb">${aVal != null ? `${aVal.toFixed(1)}%` : '-'}</td>
             <td style="color:#15803d;font-weight:700">${diff}</td>
@@ -1698,82 +1801,48 @@ function renderArenaHome() {
       }).join('');
 
     mainBodyHtml = `
-      <div class="ar-section-bar">
+      <div class="ar-section-bar" style="margin-bottom:14px">
         <div>
-          <h2 class="ar-section-title">Multi-Benchmark Leaderboard</h2>
-          <div style="font-size:13px;color:#6e6e73">${esc(suite.desc)}</div>
+          <h2 class="ar-section-title">Leaderboard</h2>
+          <div style="font-size:13px;color:#6e6e73">Paired model performance on GUI Health Record vs. Agent Health Record across MIMIC-IV-Agent, Health-CUA, and PhysicianBench</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
-          <div class="ar-metric-toggle" role="tablist">
-            <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Success %</button>
-            <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Completion %</button>
-          </div>
-        </div>
-      </div>
-      ${suitePillsHtml}
-
-      <div class="ar-lb-grid" style="margin-bottom:18px">
-        <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-          <div>
-            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#3b66c4;font-weight:700;text-transform:uppercase">#1 on Agent Health Record · ${esc(suite.label)}</div>
-            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topAhr?.name || '-')}</div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:#2563eb">${topAhr ? `${topAhr._val.toFixed(1)}%` : '-'}</div>
-            <div style="font-size:11.5px;color:#6e6e73">${topAhr ? `${metricLabel} · ${fmtDuration(topAhr.avg_sec)} avg` : ''}</div>
-          </div>
-        </div>
-        <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-          <div>
-            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#7e3af2;font-weight:700;text-transform:uppercase">#1 on GUI Health Record · ${esc(suite.label)}</div>
-            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topGhr?.name || '-')}</div>
-          </div>
-          <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:#7e3af2">${topGhr ? `${topGhr._val.toFixed(1)}%` : '-'}</div>
-            <div style="font-size:11.5px;color:#6e6e73">${topGhr ? `${metricLabel} · ${fmtDuration(topGhr.avg_sec)} avg` : ''}</div>
-          </div>
+        <div class="ar-metric-toggle" role="tablist">
+          <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Success %</button>
+          <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Completion %</button>
         </div>
       </div>
 
-      <div class="ar-lb-grid">
-        ${buildLeaderboardCard({
-          title: `Agent Health Record · ${suite.label}`,
-          icon: '✳',
-          subtitle: `${metricLabel} across evaluated tasks on Agent Health Record`,
-          rows: ahrRows,
-          categoryId: suite.id,
-          metric: arenaState.metric,
-          platformKey: 'ahr',
-        })}
-        ${buildLeaderboardCard({
-          title: `GUI Health Record · ${suite.label}`,
-          icon: '🖥️',
-          subtitle: `${metricLabel} across evaluated tasks on GUI Health Record`,
-          rows: ghrRows,
-          categoryId: suite.id,
-          metric: arenaState.metric,
-          platformKey: 'ghr',
-        })}
+      <div class="ar-p3-card">
+        <div class="ar-p3-top">
+          <div style="font-weight:800;font-size:15.5px;color:#1d1d1f">${esc(metricTitle)}</div>
+          <div class="ar-p3-legend">
+            <span><i class="ar-p3-dot" style="background:#FF0A23"></i>GUI Health Record</span>
+            <span><i class="ar-p3-dot" style="background:#84C6FA"></i>Agent Health Record</span>
+          </div>
+        </div>
+        <div class="ar-p3-grid">${panelsHtml}</div>
       </div>
 
-      <div class="ar-lb-card" style="margin-bottom:24px">
-        <div class="ar-term-bar">
+      <div class="ar-lb-card" style="margin-bottom:22px">
+        <div class="ar-term-bar" style="flex-wrap:wrap">
           <span style="display:inline-flex;align-items:center;gap:8px">
             <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/leaderboard/${esc(suite.id)}/paired-comparison</span>
+            <span>~/leaderboard/${esc(suite.id)}</span>
           </span>
-          <span class="ar-brand-sub">GHR vs. AHR (${esc(metricLabel)})</span>
+          <div style="display:inline-flex;gap:5px;flex-wrap:wrap">
+            ${BENCHMARK_SUITES.map((s) => `
+              <button type="button" class="ar-btn ${arenaState.suiteId === s.id ? 'dark' : ''}" style="height:26px;padding:0 10px;font-size:11.5px" data-suite="${s.id}">${esc(s.label)}</button>
+            `).join('')}
+          </div>
         </div>
-        <div class="ar-lb-body" style="overflow-x:auto">
+        <div class="ar-lb-body" style="overflow-x:auto;padding:12px 18px 16px">
           <table class="ar-table">
             <thead>
               <tr>
                 <th style="text-align:left">RANK</th>
                 <th style="text-align:left">MODEL</th>
-                <th>GRADED (AHR/GHR)</th>
-                <th>GHR ${useComp ? 'COMP %' : 'PASS %'}</th>
-                <th>AHR ${useComp ? 'COMP %' : 'PASS %'}</th>
+                <th>GHR SCORE</th>
+                <th>AHR SCORE</th>
                 <th>GAIN</th>
                 <th>GHR TIME</th>
                 <th>AHR TIME</th>
@@ -1785,31 +1854,25 @@ function renderArenaHome() {
         </div>
       </div>
 
-      <div class="ar-section-bar">
-        <div>
-          <h3 class="ar-section-title" style="font-size:18px">Explore Platforms, Benchmarks &amp; Tasks</h3>
-          <div style="font-size:13px;color:#6e6e73">Read the full study details, platform documentation, and all 150 held-out evaluation tasks on the project website</div>
-        </div>
-      </div>
       <div class="ar-info-cards">
         <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/agent-ehr.html" target="_blank" rel="noopener">
           <h4>Agent Health Record</h4>
-          <p>Architecture, clinical interfaces, and full benchmark details for Agent Health Record.</p>
+          <p>Platform architecture, clinical interfaces, and evaluation details.</p>
           <span class="ar-info-link">View on project site ↗</span>
         </a>
         <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/gui.html" target="_blank" rel="noopener">
           <h4>GUI Health Record</h4>
-          <p>Overview of the 13 standards-compliant hospital GUI components built on FHIR, HL7, DICOM, and IHE.</p>
+          <p>13 standards-compliant hospital GUI apps built on FHIR, HL7, DICOM, and IHE.</p>
           <span class="ar-info-link">View on project site ↗</span>
         </a>
         <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/tasks.html" target="_blank" rel="noopener">
           <h4>150 Clinical Evaluation Tasks</h4>
-          <p>Browse the complete 150 held-out clinical task gallery spanning administrative retrieval, clinical reasoning, and multi-step workflows.</p>
+          <p>Browse all 150 held-out clinical tasks spanning retrieval, reasoning, and multi-step workflows.</p>
           <span class="ar-info-link">Browse all 150 tasks ↗</span>
         </a>
         <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/index.html#overview" target="_blank" rel="noopener">
           <h4>Study Overview &amp; Demos</h4>
-          <p>Full methodology, side-by-side demos, latency &amp; cost analyses across all nine models.</p>
+          <p>Full methodology, side-by-side demos, latency, and cost analyses.</p>
           <span class="ar-info-link">Read full overview ↗</span>
         </a>
       </div>
