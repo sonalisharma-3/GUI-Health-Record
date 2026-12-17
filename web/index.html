@@ -50,10 +50,10 @@
   .menu button { display: block; width: 100%; text-align: left; background: none; border: none; color: #e8edf1; padding: 0.4375rem 0.625rem; border-radius: 0.375rem; cursor: pointer; }
   .menu button:hover { background: #A9B4E8; color: #2E3A80; }
   .menu hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 0.25rem 0; }
-  #dock { position: fixed; left: 50%; bottom: 0.625rem; transform: translateX(-50%); transition: transform .2s ease-out; display: flex; align-items: flex-end; gap: 1.125rem; padding: 1.125rem; max-width: calc(100vw - 1.25rem); background: #171824ee; border: 1px solid #ffffff22; border-radius: 1.75rem; box-shadow: 0 1.375rem 2.5rem rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(1rem); z-index: 300; }
+  #dock { position: fixed; left: 50%; bottom: 0.625rem; transform: translateX(-50%); transition: transform .2s ease-out; display: flex; align-items: flex-end; gap: 0.85rem; padding: 0.75rem 1rem; max-width: calc(100vw - 1.25rem); background: #171824ee; border: 1px solid #ffffff22; border-radius: 1.35rem; box-shadow: 0 1.375rem 2.5rem rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(1rem); z-index: 300; }
   /* The dock slides away while windows are in use and comes back when the pointer touches the bottom edge (the strip below catches it, even over a window). */
   #dock.away { transform: translate(-50%, calc(100% + 1rem)); }
-  #dock button { position: relative; --dock-w: min(6.375rem, calc((100vw - 3.5rem) / var(--dock-n, 11) - 1.125rem)); width: var(--dock-w); flex: none; padding: 0; height: calc(var(--dock-w) + 0.5rem); border: none; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.5rem; border-radius: 0.75rem; transition: transform .12s; }
+  #dock button { position: relative; --dock-w: min(4.25rem, calc((100vw - 3.5rem) / var(--dock-n, 11) - 0.85rem)); width: var(--dock-w); flex: none; padding: 0; height: calc(var(--dock-w) + 0.4rem); border: none; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.4rem; border-radius: 0.75rem; transition: transform .12s; }
   #dock button:hover { transform: translateY(-0.25rem); }
   #dock button img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 23.6%; box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 0.625rem 1.5rem rgba(0,0,0,.16); }
   #dock button .label { font-size: 0.75rem; color: #f5f6fbcc; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1; }
@@ -61,7 +61,7 @@
   #dock button.open .dot { opacity: 1; }
   #dock button.off { cursor: not-allowed; }
   #dock button.off img { filter: grayscale(1) opacity(.35); }
-  #dock button .tip { position: absolute; bottom: calc(100% + 0.75rem); left: 50%; transform: translateX(-50%); white-space: nowrap; background: rgba(20,24,36,.94); color: #fff; padding: 0.5rem 1rem; border-radius: 0.625rem; font-size: 1.5rem; font-weight: 600; box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,.4); pointer-events: none; opacity: 0; transition: opacity .1s; border: 1px solid rgba(255,255,255,.12); }
+  #dock button .tip { position: absolute; bottom: calc(100% + 0.6rem); left: 50%; transform: translateX(-50%); white-space: nowrap; background: rgba(20,24,36,.94); color: #fff; padding: 0.35rem 0.75rem; border-radius: 0.5rem; font-size: 0.95rem; font-weight: 600; box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,.4); pointer-events: none; opacity: 0; transition: opacity .1s; border: 1px solid rgba(255,255,255,.12); }
   #dock button:hover .tip, #dock button:focus-visible .tip, #dock button.said .tip { opacity: 1; }
 
   /* Windows */

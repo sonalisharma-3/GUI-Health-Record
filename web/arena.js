@@ -1398,12 +1398,12 @@ const ARENA_CSS = `
   body.ghr-drawer-open #dock {
     left: calc(340px + (100vw - 340px) / 2) !important;
     max-width: calc(100vw - 364px) !important;
-    gap: 0.75rem !important;
-    padding: 0.75rem 0.95rem !important;
-    border-radius: 1.35rem !important;
+    gap: 0.65rem !important;
+    padding: 0.6rem 0.85rem !important;
+    border-radius: 1.2rem !important;
   }
   body.ghr-drawer-open #dock button {
-    --dock-w: min(4.25rem, calc((100vw - 390px) / var(--dock-n, 9) - 0.75rem)) !important;
+    --dock-w: min(3.35rem, calc((100vw - 390px) / var(--dock-n, 9) - 0.65rem)) !important;
   }
 }
 #ghr-arena-drawer {

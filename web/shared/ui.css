@@ -1,5 +1,5 @@
 /* Change this to make everything bigger or smaller. 1 is the base size; every size in every app is in rem and follows it. */
-:root { --ui-scale: 1; }
+:root { --ui-scale: 0.78; }
 html { font-size: calc(16px * var(--ui-scale)); }
 /* Design system. Flat surfaces, hairline borders, one accent. */
 :root {
