@@ -1,0 +1,2397 @@
+// Clinical Agent Arena UI:
+// 1) Arena.ai-styled Landing Page: Platform Picker (GHR vs AHR) + Side-by-Side Leaderboards, Pareto Frontier & 78-Tool Catalog
+// 2) Full-Screen Live AHR v2 Platform (?platform=ahr): 78 MCP Tools Explorer + BYOK Agent/Harness Runner + Live Synced Hospital Viewer
+// 3) Embedded Live GHR Desktop Arena HUD (?platform=ghr): Menubar controls + BYOK CUA/SoM/DOM Agent Drawer over the 13-App Hospital Desktop
+
+import {
+  ARENA_META,
+  LEADERBOARD_DATA,
+  TOOL_LINEAGE_SUMMARY,
+  ARENA_CATEGORIES,
+  PROVIDERS,
+  HARNESSES,
+  STARTER_TASKS,
+  providerLogoSvg,
+  arenaLogoSvg,
+  fmtDuration,
+} from '/arena-data.js';
+import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
+import { view } from '/shared/fhir.js';
+
+const ARENA_CSS = `
+/* ========== Arena Global Reset & Landing Page (Arena.ai Aesthetic) ========== */
+#arena-home {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: #faf9f7;
+  color: #18181b;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#arena-home[hidden], #ahr-workspace[hidden], #ghr-arena-drawer[hidden], #arena-auth-modal[hidden] {
+  display: none !important;
+}
+#arena-home *, #ahr-workspace *, #ghr-arena-drawer *, #arena-auth-modal * {
+  box-sizing: border-box;
+}
+
+/* Top Navbar */
+.ar-topbar {
+  height: 56px;
+  background: #ffffff;
+  border-bottom: 1px solid #e6e4df;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.ar-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ar-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #3f3f46;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ar-icon-btn:hover { background: #f4f4f5; }
+.ar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #18181b;
+  cursor: pointer;
+  user-select: none;
+}
+.ar-brand-sub {
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: #52525b;
+  background: #f4f3ef;
+  border: 1px solid #e4e2dc;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.ar-top-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ar-top-tab {
+  padding: 7px 15px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #52525b;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ar-top-tab:hover { color: #18181b; background: #f4f3ef; }
+.ar-top-tab.active {
+  background: #f5f3ee;
+  border-color: #27272a;
+  color: #18181b;
+  font-weight: 600;
+}
+.ar-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ar-search {
+  height: 34px;
+  width: 190px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+  color: #18181b;
+  font-size: 13px;
+}
+.ar-search:focus { outline: 2px solid #2563eb; background: #fff; }
+.ar-btn {
+  height: 35px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
+  color: #18181b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.ar-btn:hover { background: #f4f4f5; border-color: #a1a1aa; }
+.ar-btn.dark {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+.ar-btn.dark:hover { background: #27272a; }
+.ar-btn.blue {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+.ar-btn.blue:hover { background: #1d4ed8; }
+
+/* Body Layout with Left Rail */
+.ar-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+.ar-sidebar {
+  width: 228px;
+  background: #faf9f7;
+  border-right: 1px solid #e6e4df;
+  padding: 14px 10px 24px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.ar-sidebar.collapsed { display: none; }
+.ar-nav-group {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #71717a;
+  padding: 14px 10px 6px;
+}
+.ar-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #3f3f46;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.ar-nav-item:hover { background: #efede8; color: #18181b; }
+.ar-nav-item.active {
+  background: #edeae2;
+  color: #18181b;
+  font-weight: 600;
+}
+.ar-nav-pill {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e4e2dc;
+  color: #52525b;
+}
+
+/* Main Scroll Canvas */
+.ar-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 28px 60px;
+}
+.ar-container {
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+/* Platform Picker Hero Cards */
+.ar-hero-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.ar-hero-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin: 0 0 2px;
+  color: #18181b;
+}
+.ar-hero-sub {
+  margin: 0;
+  color: #52525b;
+  font-size: 13.5px;
+}
+.ar-platforms-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+@media (max-width: 980px) {
+  .ar-platforms-grid, .ar-lb-grid { grid-template-columns: 1fr !important; }
+  .ar-sidebar { display: none; }
+}
+.ar-plat-card {
+  background: #ffffff;
+  border: 1px solid #e4e2dc;
+  border-radius: 14px;
+  padding: 14px 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.ar-plat-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.ar-plat-card.ahr { border-top: 3px solid #2563eb; }
+.ar-plat-card.ghr { border-top: 3px solid #18181b; }
+.ar-plat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ar-plat-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #2563eb;
+  margin-bottom: 3px;
+}
+.ar-plat-card.ghr .ar-plat-kicker { color: #52525b; }
+.ar-plat-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #18181b;
+  margin: 0;
+}
+.ar-plat-desc {
+  margin: 0;
+  color: #52525b;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ar-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ar-stat-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #334155;
+}
+.ar-stat-chip b { color: #0f172a; font-weight: 700; }
+.ar-plat-launch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.ar-plat-task-sel {
+  flex: 1;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: #27272a;
+  min-width: 0;
+}
+.ar-launch-cta {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 9px;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.ar-launch-cta.ahr { background: #2563eb; color: #fff; }
+.ar-launch-cta.ahr:hover { background: #1d4ed8; }
+.ar-launch-cta.ghr { background: #18181b; color: #fff; }
+.ar-launch-cta.ghr:hover { background: #27272a; }
+
+/* Agent Arenas Side-by-Side Leaderboard Cards (Exact Arena.ai / Screenshot Layout) */
+.ar-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 16px;
+  flex-wrap: wrap;
+}
+.ar-section-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 500;
+  margin: 0;
+  color: #18181b;
+}
+.ar-metric-toggle {
+  display: inline-flex;
+  background: #efede8;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid #e2dfd7;
+}
+.ar-metric-toggle button {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #52525b;
+  cursor: pointer;
+}
+.ar-metric-toggle button.active {
+  background: #ffffff;
+  color: #18181b;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+}
+.ar-lb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 26px;
+}
+.ar-lb-card {
+  background: #ffffff;
+  border: 1px solid #e6e4df;
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+}
+.ar-lb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.ar-lb-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #18181b;
+  margin: 0 0 3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ar-lb-sub {
+  margin: 0;
+  font-size: 13px;
+  color: #71717a;
+}
+
+/* Vertical Blue Bar Chart with 95% CI Whiskers */
+.ar-vchart {
+  position: relative;
+  height: 196px;
+  padding: 14px 6px 34px 38px;
+  margin-bottom: 14px;
+  user-select: none;
+}
+.ar-vchart-grid {
+  position: absolute;
+  left: 38px;
+  right: 6px;
+  top: 14px;
+  bottom: 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.ar-vchart-line {
+  position: relative;
+  border-bottom: 1px dashed #e5e7eb;
+  width: 100%;
+  height: 0;
+}
+.ar-vchart-line span {
+  position: absolute;
+  left: -38px;
+  top: -8px;
+  width: 32px;
+  text-align: right;
+  font-size: 11px;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+}
+.ar-vchart-bars {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 6px;
+  z-index: 1;
+}
+.ar-vbar-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+  cursor: pointer;
+}
+.ar-vbar-fill {
+  width: min(28px, 72%);
+  background: #2b8eff;
+  border-radius: 5px 5px 0 0;
+  transition: height 0.25s ease, background 0.15s ease;
+  position: relative;
+}
+.ar-vbar-col:hover .ar-vbar-fill { background: #1d4ed8; }
+.ar-vbar-ci {
+  position: absolute;
+  width: 1.5px;
+  background: #64748b;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ar-vbar-ci::before, .ar-vbar-ci::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 9.5px;
+  height: 1.5px;
+  background: #64748b;
+}
+.ar-vbar-ci::before { top: 0; }
+.ar-vbar-ci::after { bottom: 0; }
+.ar-vbar-logo {
+  position: absolute;
+  bottom: -27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ar-vbar-tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  background: #18181b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  z-index: 10;
+  pointer-events: none;
+}
+.ar-vbar-col:hover .ar-vbar-tip { display: block; }
+
+/* Ranked Table */
+.ar-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.ar-table th {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #71717a;
+  padding: 6px 6px 10px;
+  border-bottom: 1px solid #f1f0ec;
+}
+.ar-table th:first-child { text-align: left; }
+.ar-table td {
+  padding: 9px 6px;
+  border-bottom: 1px solid #f5f4f0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #27272a;
+}
+.ar-table tr:last-child td { border-bottom: none; }
+.ar-table tr:hover td { background: #faf9f5; }
+.ar-table td:first-child { text-align: left; }
+.ar-model-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ar-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #52525b;
+  flex-shrink: 0;
+}
+.ar-rank.r1 { background: #f5d061; color: #422006; }
+.ar-rank.r2 { background: #e4e4e7; color: #27272a; }
+.ar-rank.r3 { background: #dfb082; color: #431407; }
+.ar-model-name {
+  font-weight: 500;
+  color: #18181b;
+}
+.ar-model-tag {
+  font-size: 10.5px;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.ar-score-strong { font-weight: 700; color: #18181b; }
+
+/* Tools Explorer Grid on Landing Page */
+.ar-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.ar-tool-tile {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 11px;
+  padding: 13px 15px;
+}
+.ar-tool-tile h4 {
+  margin: 0 0 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: #1e3a8a;
+}
+
+/* ========== 1-Step Sandbox Sign-In Modal ========== */
+#arena-auth-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ar-modal-card {
+  width: 440px;
+  max-width: 100%;
+  background: #ffffff;
+  color: #18181b;
+  border-radius: 16px;
+  border: 1px solid #e4e4e7;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.22);
+}
+.ar-modal-card h3 { margin: 0 0 6px; font-size: 19px; }
+.ar-modal-card p { margin: 0 0 16px; font-size: 13.5px; color: #52525b; }
+.ar-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.ar-field label { font-size: 12px; font-weight: 600; color: #3f3f46; }
+.ar-field input, .ar-field select, .ar-field textarea {
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  color: #18181b;
+  background: #fff;
+  font-family: inherit;
+}
+
+/* ========== Full-Screen Live AHR v2 Platform (?platform=ahr) ========== */
+#ahr-workspace {
+  position: fixed;
+  inset: 0;
+  z-index: 480;
+  background: #0f172a;
+  color: #f1f5f9;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ahr-topbar {
+  height: 48px;
+  background: #090d16;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.ahr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  cursor: pointer;
+}
+.ahr-pill:hover { background: #334155; }
+.ahr-pill.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+.ahr-pill.branch { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #93c5fd; }
+.ahr-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 300px minmax(420px, 1fr) 460px;
+  overflow: hidden;
+}
+.ahr-grid.hide-preview {
+  grid-template-columns: 300px minmax(420px, 1fr);
+}
+@media (max-width: 1150px) {
+  .ahr-grid { grid-template-columns: 260px 1fr; }
+  .ahr-right-pane { display: none; }
+}
+.ahr-left-pane {
+  background: #0b1120;
+  border-right: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ahr-pane-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ahr-dark-input {
+  width: 100%;
+  background: #131c31;
+  border: 1px solid #293548;
+  color: #f8fafc;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+.ahr-tool-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ahr-tool-btn {
+  width: 100%;
+  text-align: left;
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.ahr-tool-btn:hover, .ahr-tool-btn.active {
+  background: #1e293b;
+  border-color: #3b82f6;
+}
+.ahr-tool-btn code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: #93c5fd;
+  display: block;
+  margin-bottom: 2px;
+}
+.ahr-tool-meta {
+  font-size: 10.5px;
+  color: #94a3b8;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Center Agent & MCP Execution Stream */
+.ahr-center-pane {
+  background: #0f172a;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ahr-config-panel {
+  background: #131c31;
+  border-bottom: 1px solid #1e293b;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ahr-cfg-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ahr-cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ahr-cfg-field label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+.ahr-stream {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ahr-metrics-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 16px;
+  background: #090d16;
+  border-bottom: 1px solid #1e293b;
+  font-size: 12px;
+  color: #94a3b8;
+  flex-wrap: wrap;
+}
+.ahr-metrics-bar b { color: #f8fafc; font-variant-numeric: tabular-nums; }
+.ahr-event {
+  background: #131c31;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+.ahr-event.call { border-left: 3px solid #3b82f6; }
+.ahr-event.result { border-left: 3px solid #10b981; }
+.ahr-event.error { border-left: 3px solid #ef4444; }
+.ahr-event.final { border: 1px solid #3b82f6; background: #172554; }
+.ahr-event pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: #090d16;
+  border-radius: 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  overflow-x: auto;
+  max-height: 240px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ahr-render-img {
+  margin-top: 8px;
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #000;
+}
+
+/* Right Synchronized Live Hospital App Pane */
+.ahr-right-pane {
+  background: #0b1120;
+  border-left: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ahr-app-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px;
+  background: #090d16;
+  border-bottom: 1px solid #1e293b;
+  overflow-x: auto;
+}
+.ahr-app-tab {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ahr-app-tab.active {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+.ahr-live-frame {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: #ffffff;
+}
+
+/* ========== Live GHR Desktop Arena Menubar & Floating Agent Drawer ========== */
+@media (min-width: 960px) {
+  body.ghr-drawer-open #windows .win.max {
+    width: calc(100vw - 404px) !important;
+    right: 404px !important;
+  }
+}
+#ghr-arena-drawer {
+  position: fixed;
+  top: 2.35rem;
+  right: 0.5rem;
+  bottom: 0.65rem;
+  width: 390px;
+  max-width: calc(100vw - 1.3rem);
+  z-index: 350;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(16px);
+  color: #f1f5f9;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  font-size: 12.5px;
+}
+#ghr-arena-drawer.compact {
+  bottom: auto;
+  height: 230px;
+  width: 340px;
+}
+.ghr-dr-head {
+  padding: 9px 12px;
+  background: rgba(9, 13, 22, 0.85);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ghr-dr-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#menubar .arena-bar-btn {
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0 0.65rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+#menubar .arena-bar-btn.ghost {
+  background: rgba(255,255,255,0.13);
+  color: #e2e8f0;
+}
+#menubar .arena-bar-btn:hover { filter: brightness(1.1); }
+
+/* Live AI Cursor & Set-of-Marks Overlay */
+#arena-ai-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 900;
+  pointer-events: none;
+  display: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#arena-ai-cursor.active { display: flex; align-items: flex-start; gap: 3px; }
+.arena-cursor-tag {
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.45);
+  white-space: nowrap;
+}
+.arena-click-ripple {
+  position: fixed;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border-radius: 50%;
+  border: 2.5px solid #ef4444;
+  background: rgba(239, 68, 68, 0.22);
+  z-index: 899;
+  pointer-events: none;
+  animation: arenaRipple 0.6s ease-out forwards;
+}
+@keyframes arenaRipple {
+  from { transform: scale(0.4); opacity: 1; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+#arena-som-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 890;
+  pointer-events: none;
+}
+.arena-som-badge {
+  position: fixed;
+  background: #dc2626;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  border-radius: 5px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+}
+`;
+
+// ---------- Shared Arena State ----------
+const sessionStore = {
+  get(k, d = '') { try { return sessionStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* ignore */ } },
+};
+
+const arenaState = {
+  topTab: 'leaderboards', // 'overview' | 'leaderboards' | 'methodology' | 'tools'
+  category: 'OVERALL',
+  metric: 'pass_pct', // 'pass_pct' | 'completion_pct'
+  searchQuery: '',
+  sidebarOpen: true,
+  activePlatform: null, // null (Arena Home) | 'ghr' | 'ahr'
+  serverInfo: { hasAhrMcp: true, hasGhrGui: true, ahrUrl: '/?platform=ahr', ghrUrl: '/?platform=ghr', toolCatalog: null },
+  branch: view.branch !== 'main' ? view.branch : null,
+  hydratedTasks: [...STARTER_TASKS],
+  patients: [],
+  provider: sessionStore.get('arena.provider', 'anthropic'),
+  model: sessionStore.get('arena.model', 'claude-sonnet-4-6'),
+  customModel: sessionStore.get('arena.customModel', ''),
+  baseUrl: sessionStore.get('arena.baseUrl', 'https://api.openai.com/v1'),
+  apiKey: sessionStore.get('arena.apiKey', ''),
+  ghrHarness: sessionStore.get('arena.ghrHarness', 'som-vision'),
+  ahrHarness: sessionStore.get('arena.ahrHarness', 'mcp-combined-78'),
+  maxSteps: Number(sessionStore.get('arena.maxSteps', '18')) || 18,
+  selectedTaskId: STARTER_TASKS[0].id,
+  customPrompt: STARTER_TASKS[0].prompt,
+  running: false,
+  abortCtrl: null,
+  ahrPreviewApp: 'ehr',
+  ahrShowPreview: true,
+  selectedMcpTool: null,
+  toolFilter: '',
+  designerFilter: 'all',
+};
+
+let desktopHooks = null; // { authMode, reloadAuth, onEnterDesktop, showClassicLock }
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function activeModelList(providerId) {
+  return (PROVIDERS.find((p) => p.id === providerId) || PROVIDERS[0]).models;
+}
+
+function resolvedModel() {
+  return (arenaState.customModel || '').trim() || arenaState.model;
+}
+
+function resolvedModelMeta() {
+  const list = activeModelList(arenaState.provider);
+  return list.find((m) => m.id === resolvedModel()) || list[0];
+}
+
+function hydratePrompt(template, hydration) {
+  if (!hydration) {
+    return template
+      .replace(/\{\{PATIENT_LABEL\}\}/g, 'the primary active inpatient in the EHR')
+      .replace(/\{\{STUDY_LABEL\}\}/g, 'the first unread diagnostic study on the PACS worklist')
+      .replace(/\{\{SLIDE_LABEL\}\}/g, 'the first whole-slide case in Digital Pathology');
+  }
+  return template
+    .replace(/\{\{PATIENT_LABEL\}\}/g, hydration.PATIENT_LABEL)
+    .replace(/\{\{STUDY_LABEL\}\}/g, hydration.STUDY_LABEL)
+    .replace(/\{\{SLIDE_LABEL\}\}/g, hydration.SLIDE_LABEL);
+}
+
+async function ensureSandboxBranch(forceReset = false) {
+  if (arenaState.branch && arenaState.branch !== 'main' && !forceReset) {
+    view.set({ branch: arenaState.branch, asOf: null });
+    return arenaState.branch;
+  }
+  const res = await fetch('/api/arena/sandbox', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ previousBranch: forceReset ? arenaState.branch : null }),
+  });
+  if (res.ok) {
+    const data = await res.json();
+    arenaState.branch = data.branch;
+    view.set({ branch: data.branch, asOf: null });
+    return data.branch;
+  }
+  return view.branch;
+}
+
+async function loadHydratedTasks() {
+  try {
+    const res = await fetch('/api/arena/tasks');
+    if (!res.ok) return;
+    const data = await res.json();
+    arenaState.patients = data.patients || [];
+    arenaState.hydratedTasks = STARTER_TASKS.map((t) => ({
+      ...t,
+      prompt: hydratePrompt(t.prompt, data.hydration),
+    }));
+    const cur = arenaState.hydratedTasks.find((t) => t.id === arenaState.selectedTaskId) || arenaState.hydratedTasks[0];
+    if (cur && arenaState.customPrompt.includes('{{')) {
+      arenaState.customPrompt = cur.prompt;
+    }
+  } catch { /* keep defaults */ }
+}
+
+// ---------- Chart & Table Builders for Arena Landing Page ----------
+function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERALL', metric = 'pass_pct', platformKey }) {
+  const q = arenaState.searchQuery.trim().toLowerCase();
+  const mapped = rows
+    .map((r) => {
+      const cat = r.categories?.[categoryId] || r.categories?.OVERALL || { pass_pct: r.pass_pct, comp_pct: r.completion_pct };
+      const val = metric === 'completion_pct' ? cat.comp_pct : cat.pass_pct;
+      return { ...r, displayScore: val };
+    })
+    .filter((r) => !q || r.name.toLowerCase().includes(q) || r.provider.toLowerCase().includes(q))
+    .sort((a, b) => b.displayScore - a.displayScore || a.avg_sec - b.avg_sec);
+
+  const yMin = categoryId === 'CXR' || categoryId === 'MULTISTEP' ? 0 : (platformKey === 'ahr' ? 60 : 10);
+  const yMax = 100;
+  const ticks = [yMax, Math.round(yMin + (yMax - yMin) * 0.66), Math.round(yMin + (yMax - yMin) * 0.33), yMin];
+
+  const barsHtml = mapped.map((r) => {
+    const pct = Math.max(3, Math.min(100, ((r.displayScore - yMin) / (yMax - yMin)) * 100));
+    const ciHalfPct = ((r.ci_95 || 4) / (yMax - yMin)) * 100;
+    const ciTop = Math.min(100, pct + ciHalfPct);
+    const ciBot = Math.max(0, pct - ciHalfPct);
+    const ciHeight = Math.max(4, ciTop - ciBot);
+    return `
+      <div class="ar-vbar-col" title="${esc(r.name)}: ${r.displayScore.toFixed(1)}% (±${r.ci_95}%)">
+        <div class="ar-vbar-tip">${esc(r.name)} · ${r.displayScore.toFixed(1)}%</div>
+        <div class="ar-vbar-fill" style="height:${pct.toFixed(1)}%"></div>
+        <div class="ar-vbar-ci" style="bottom:${ciBot.toFixed(1)}%;height:${ciHeight.toFixed(1)}%"></div>
+        <div class="ar-vbar-logo">${providerLogoSvg(r.provider, 16)}</div>
+      </div>
+    `;
+  }).join('');
+
+  const rowsHtml = mapped.map((r, idx) => {
+    const rank = idx + 1;
+    const rankCls = rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : '';
+    const costStr = r.cost_usd != null ? `$${r.cost_usd.toFixed(2)}${r.cost_measured ? '' : '*'}` : '—';
+    return `
+      <tr>
+        <td>
+          <div class="ar-model-cell">
+            <span class="ar-rank ${rankCls}">${rank}</span>
+            ${providerLogoSvg(r.provider, 16)}
+            <span class="ar-model-name">${esc(r.name)}</span>
+            ${r.badge && categoryId === 'OVERALL' ? `<span class="ar-model-tag">${esc(r.badge)}</span>` : ''}
+          </div>
+        </td>
+        <td class="ar-score-strong">${r.displayScore.toFixed(1)}%</td>
+        <td title="${r.avg_calls} avg ${platformKey === 'ahr' ? 'MCP tool calls' : 'GUI actions'}/task">${costStr}</td>
+        <td>${r.avg_calls.toFixed(1)}</td>
+        <td>${fmtDuration(r.avg_sec)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <section class="ar-lb-card" data-testid="leaderboard-${platformKey}-${categoryId.toLowerCase()}">
+      <div class="ar-lb-head">
+        <div>
+          <h3 class="ar-lb-title"><span>${icon}</span> ${esc(title)}</h3>
+          <p class="ar-lb-sub">${esc(subtitle)}</p>
+        </div>
+        <button type="button" class="ar-btn" data-launch-platform="${platformKey}">
+          Try ${platformKey.toUpperCase()} →
+        </button>
+      </div>
+      <div class="ar-vchart">
+        <div class="ar-vchart-grid">
+          ${ticks.map((t) => `<div class="ar-vchart-line"><span>${t}%</span></div>`).join('')}
+        </div>
+        <div class="ar-vchart-bars">${barsHtml}</div>
+      </div>
+      <table class="ar-table">
+        <thead>
+          <tr>
+            <th>TOP ${mapped.length}</th>
+            <th>${metric === 'completion_pct' ? 'RUBRIC %' : 'PASS %'}</th>
+            <th>$/TASK</th>
+            <th>${platformKey === 'ahr' ? 'MCP CALLS' : 'GUI STEPS'}</th>
+            <th>TIME/TASK</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </section>
+  `;
+}
+
+function buildParetoSvg() {
+  // Scatter plot: X = Avg Time (log scale 15s -> 800s), Y = Pass Rate % (20% -> 100%)
+  const W = 780, H = 300, padL = 52, padR = 28, padT = 24, padB = 42;
+  const minLog = Math.log10(15), maxLog = Math.log10(800);
+  const xOf = (sec) => padL + ((Math.log10(Math.max(15, sec)) - minLog) / (maxLog - minLog)) * (W - padL - padR);
+  const yOf = (pct) => padT + ((100 - Math.max(20, Math.min(100, pct))) / 80) * (H - padT - padB);
+
+  const xTicks = [20, 40, 90, 180, 360, 720];
+  const yTicks = [100, 80, 60, 40, 20];
+
+  const lines = [];
+  // Draw pairing arrows from GHR -> AHR for each model
+  for (const a of LEADERBOARD_DATA.ahr) {
+    const g = LEADERBOARD_DATA.ghr.find((x) => x.id === a.id);
+    if (!g) continue;
+    lines.push(`<line x1="${xOf(g.avg_sec).toFixed(1)}" y1="${yOf(g.pass_pct).toFixed(1)}" x2="${xOf(a.avg_sec).toFixed(1)}" y2="${yOf(a.pass_pct).toFixed(1)}" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="4 3"/>`);
+  }
+
+  const ptsAhr = LEADERBOARD_DATA.ahr.map((m) => `
+    <g transform="translate(${xOf(m.avg_sec).toFixed(1)},${yOf(m.pass_pct).toFixed(1)})">
+      <circle r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="2"><title>AHR · ${esc(m.name)}: ${m.pass_pct}% in ${fmtDuration(m.avg_sec)}</title></circle>
+      <text x="9" y="4" font-size="10.5" fill="#1e3a8a" font-weight="600">${esc(m.name.replace('Claude ', '').replace('Gemini 4 ', 'G4 ').replace('GPT-6.2 ', 'GPT '))}</text>
+    </g>
+  `).join('');
+
+  const ptsGhr = LEADERBOARD_DATA.ghr.map((m) => `
+    <g transform="translate(${xOf(m.avg_sec).toFixed(1)},${yOf(m.pass_pct).toFixed(1)})">
+      <rect x="-5.5" y="-5.5" width="11" height="11" rx="2.5" fill="#71717a" stroke="#ffffff" stroke-width="1.8"><title>GHR · ${esc(m.name)}: ${m.pass_pct}% in ${fmtDuration(m.avg_sec)}</title></rect>
+      <text x="8" y="4" font-size="10" fill="#52525b">${esc(m.name.replace('Claude ', '').replace('Gemini 4 ', 'G4 ').replace('GPT-6.2 ', 'GPT '))}</text>
+    </g>
+  `).join('');
+
+  return `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+      ${yTicks.map((y) => `<line x1="${padL}" y1="${yOf(y)}" x2="${W - padR}" y2="${yOf(y)}" stroke="#f1f5f9"/><text x="${padL - 8}" y="${yOf(y) + 4}" text-anchor="end" font-size="11" fill="#94a3b8">${y}%</text>`).join('')}
+      ${xTicks.map((x) => `<line x1="${xOf(x)}" y1="${padT}" x2="${xOf(x)}" y2="${H - padB}" stroke="#f1f5f9"/><text x="${xOf(x)}" y="${H - 14}" text-anchor="middle" font-size="11" fill="#94a3b8">${fmtDuration(x)}</text>`).join('')}
+      <text x="${(padL + W - padR) / 2}" y="${H - 1}" text-anchor="middle" font-size="11.5" fill="#64748b" font-weight="600">Average Wall-Clock Time per Clinical Task (log scale — left is faster)</text>
+      ${lines.join('')}
+      ${ptsGhr}
+      ${ptsAhr}
+    </svg>
+  `;
+}
+
+// ---------- Render Arena Landing Page ----------
+function renderArenaHome() {
+  const root = document.getElementById('arena-home');
+  if (!root) return;
+
+  const taskOptions = arenaState.hydratedTasks
+    .map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`)
+    .join('');
+
+  const catObj = ARENA_CATEGORIES.find((c) => c.id === arenaState.category) || ARENA_CATEGORIES[0];
+  const toolCatalog = arenaState.serverInfo.toolCatalog?.tools || [];
+
+  let mainBodyHtml = '';
+
+  // Always show the 2 Platform Picker Cards at top on Leaderboards & Overview
+  const platformPickerHtml = `
+    <div class="ar-hero-header">
+      <div>
+        <h1 class="ar-hero-title">Healthcare Agent Arenas</h1>
+        <p class="ar-hero-sub">${esc(ARENA_META.subtitle)}</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#52525b">
+        <span style="background:#fff;border:1px solid #e4e2dc;padding:5px 11px;border-radius:999px"><b>2,700</b> Paired Runs · <b>150</b> Clinical Tasks · <b>BYOK</b> Live Sandbox</span>
+      </div>
+    </div>
+
+    <div class="ar-platforms-grid">
+      <div class="ar-plat-card ahr">
+        <div class="ar-plat-top">
+          <div>
+            <div class="ar-plat-kicker">Agent-Native Clinical OS · 78 MCP Tools</div>
+            <h2 class="ar-plat-name">Agent Health Record (AHR v2)</h2>
+          </div>
+          <span class="ar-brand-sub" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8">94.0% Peak · 11.3× Faster</span>
+        </div>
+        <p class="ar-plat-desc">
+          Live agent-native hospital platform uniting <b>78 domain-specialized MCP tools</b> built by Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra &amp; Claude Fable 5.2 over synthetic FHIR records, DICOM CT/CXR slices, gigapixel WSI pathology &amp; 12-lead ECGs.
+        </p>
+        <div class="ar-stat-strip">
+          <span class="ar-stat-chip"><b>78</b> Curated MCP Tools</span>
+          <span class="ar-stat-chip"><b>2.6–11.6</b> Calls/Task</span>
+          <span class="ar-stat-chip"><b>21s–38s</b> Median Frontier Latency</span>
+          <span class="ar-stat-chip"><b>BYOK</b> Model + Harness Picker</span>
+        </div>
+        <div class="ar-plat-launch-row">
+          <select class="ar-plat-task-sel" data-plat-task="ahr" aria-label="Choose starter task for AHR">${taskOptions}</select>
+          <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr" data-testid="launch-ahr-btn">
+            Enter Live AHR →
+          </button>
+        </div>
+      </div>
+
+      <div class="ar-plat-card ghr">
+        <div class="ar-plat-top">
+          <div>
+            <div class="ar-plat-kicker">Browser GUI Workstation · 13 Hospital Apps</div>
+            <h2 class="ar-plat-name">GUI Health Record (GHR)</h2>
+          </div>
+          <span class="ar-brand-sub">71.3% Peak CUA · Full Desktop</span>
+        </div>
+        <p class="ar-plat-desc">
+          Full graphical hospital desktop spanning <b>EHR, Diagnostic PACS, WSI Digital Pathology, Pharmacy, LIS, Bed Board, Central Station RPM, Payer &amp; Patient Portal</b> over the exact same synthetic patients and medical images.
+        </p>
+        <div class="ar-stat-strip">
+          <span class="ar-stat-chip"><b>13</b> Standards-Compliant GUIs</span>
+          <span class="ar-stat-chip"><b>Set-of-Marks</b> + Live AI Cursor</span>
+          <span class="ar-stat-chip"><b>FHIR R4/R5</b> · DICOMweb · HL7 v2</span>
+          <span class="ar-stat-chip"><b>BYOK</b> Vision &amp; DOM Harnesses</span>
+        </div>
+        <div class="ar-plat-launch-row">
+          <select class="ar-plat-task-sel" data-plat-task="ghr" aria-label="Choose starter task for GHR">${taskOptions}</select>
+          <button type="button" class="ar-launch-cta ghr" data-launch-platform="ghr" data-testid="launch-ghr-btn">
+            Enter Live GHR →
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (arenaState.topTab === 'leaderboards') {
+    const primaryGrid = `
+      <div class="ar-section-bar">
+        <div>
+          <h2 class="ar-section-title">${esc(catObj.label)} Leaderboards</h2>
+          <div style="font-size:13px;color:#71717a">${esc(catObj.desc)} (${catObj.count} paired held-out tasks)</div>
+        </div>
+        <div class="ar-metric-toggle" role="tablist">
+          <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Strict Task Pass %</button>
+          <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Checkpoint Rubric %</button>
+        </div>
+      </div>
+      <div class="ar-lb-grid">
+        ${buildLeaderboardCard({
+          title: 'Agent Health Record (AHR) Index',
+          icon: '✳',
+          subtitle: 'What is the best agentic model with the 78 Agent-Native clinical MCP tools?',
+          rows: LEADERBOARD_DATA.ahr,
+          categoryId: arenaState.category,
+          metric: arenaState.metric,
+          platformKey: 'ahr',
+        })}
+        ${buildLeaderboardCard({
+          title: 'GUI Health Record (GHR) Index',
+          icon: '🖥️',
+          subtitle: 'Which computer-use agent performs best on the 13-app Hospital GUI Desktop?',
+          rows: LEADERBOARD_DATA.ghr,
+          categoryId: arenaState.category,
+          metric: arenaState.metric,
+          platformKey: 'ghr',
+        })}
+      </div>
+    `;
+
+    const subArenasHtml = arenaState.category === 'OVERALL' ? `
+      <div class="ar-section-bar" style="margin-top:32px">
+        <div>
+          <h2 class="ar-section-title">Clinical Specialty Sub-Arenas</h2>
+          <div style="font-size:13px;color:#71717a">Domain breakdowns across Clinical Reasoning, Longitudinal EHR Retrieval, 12-Lead ECG &amp; Diagnostic Radiology</div>
+        </div>
+      </div>
+      <div class="ar-lb-grid">
+        ${buildLeaderboardCard({
+          title: 'AHR · Clinical Reasoning & Staging',
+          icon: '⚕️',
+          subtitle: 'KDIGO AKI/CKD, Child-Pugh, MELD, electrolyte & causal clinical rules (53 tasks)',
+          rows: LEADERBOARD_DATA.ahr,
+          categoryId: 'REASONING',
+          metric: arenaState.metric,
+          platformKey: 'ahr',
+        })}
+        ${buildLeaderboardCard({
+          title: 'GHR · Clinical Reasoning & Staging',
+          icon: '⚕️',
+          subtitle: 'Same 53 clinical staging & reasoning tasks executed purely via Hospital GUI',
+          rows: LEADERBOARD_DATA.ghr,
+          categoryId: 'REASONING',
+          metric: arenaState.metric,
+          platformKey: 'ghr',
+        })}
+        ${buildLeaderboardCard({
+          title: 'AHR · EHR & Administrative Workflows',
+          icon: '📋',
+          subtitle: 'Cross-chart labs, MAR medication timing, fluid balance & coding (44 tasks)',
+          rows: LEADERBOARD_DATA.ahr,
+          categoryId: 'ADMIN',
+          metric: arenaState.metric,
+          platformKey: 'ahr',
+        })}
+        ${buildLeaderboardCard({
+          title: 'GHR · EHR & Administrative Workflows',
+          icon: '📋',
+          subtitle: 'Same 44 longitudinal chart & operational tasks via Browser GUI',
+          rows: LEADERBOARD_DATA.ghr,
+          categoryId: 'ADMIN',
+          metric: arenaState.metric,
+          platformKey: 'ghr',
+        })}
+      </div>
+    ` : '';
+
+    mainBodyHtml = platformPickerHtml + primaryGrid + subArenasHtml + `<p style="font-size:12px;color:#71717a;margin-top:8px">* $/Task shows direct CLI-logged cost for Anthropic runs and token/call-profile API estimates for Gemini &amp; OpenAI runs. Every task executes inside an isolated copy-on-write sandbox branch.</p>`;
+  } else if (arenaState.topTab === 'overview') {
+    mainBodyHtml = `
+      ${platformPickerHtml}
+      <div class="ar-lb-grid">
+        <div class="ar-lb-card" style="grid-column: 1 / -1">
+          <div class="ar-lb-head">
+            <div>
+              <h3 class="ar-lb-title">Pareto Frontier: Agent Health Record (Blue Circles) vs. GUI Health Record (Gray Squares)</h3>
+              <p class="ar-lb-sub">Dashed lines connect each model's paired GUI performance to its Agent-Native MCP performance on the identical 150 clinical tasks.</p>
+            </div>
+          </div>
+          ${buildParetoSvg()}
+        </div>
+      </div>
+      <div class="ar-lb-card">
+        <h3 class="ar-lb-title" style="margin-bottom:6px">4-Model Co-Designed Tool Consolidation (146 → 78 MCP Tools)</h3>
+        <p class="ar-lb-sub" style="margin-bottom:14px">Four frontier models independently designed clinical tool layers; overlapping tools were benchmarked head-to-head on practice cases to retain the highest-coverage implementation per clinical job.</p>
+        <table class="ar-table">
+          <thead>
+            <tr><th>DESIGNER MODEL</th><th>BRIEF</th><th>TOOLS BUILT</th><th>SELECTED IN AHR v2</th><th style="text-align:left;padding-left:16px">SIGNATURE TOOLS</th></tr>
+          </thead>
+          <tbody>
+            ${TOOL_LINEAGE_SUMMARY.map((t) => `
+              <tr>
+                <td><div class="ar-model-cell">${providerLogoSvg(t.provider, 16)} <span class="ar-model-name">${esc(t.designer)}</span></div></td>
+                <td>${esc(t.brief)}</td>
+                <td>${t.built || '—'}</td>
+                <td class="ar-score-strong">${t.selected}</td>
+                <td style="text-align:left;padding-left:16px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#334155">${esc(t.highlights)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (arenaState.topTab === 'tools') {
+    const tf = arenaState.toolFilter.toLowerCase();
+    const df = arenaState.designerFilter;
+    const filteredTools = toolCatalog.filter((t) => (!tf || t.name.toLowerCase().includes(tf) || t.domain.toLowerCase().includes(tf)) && (df === 'all' || t.designerKey === df));
+    mainBodyHtml = `
+      <div class="ar-hero-header">
+        <div>
+          <h1 class="ar-hero-title">Agent Health Record v2 — 78 MCP Tools Catalog</h1>
+          <p class="ar-hero-sub">Every exposed MCP tool on <code>/agent-native/mcp?branch=&lt;sandbox&gt;</code>, its model designer, and absorbed overlapping tools.</p>
+        </div>
+        <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr">Test Tools Live in AHR →</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+        <input type="search" class="ar-search" style="width:280px" id="ar-tool-cat-search" placeholder="Filter 78 tools by name or specialty..." value="${esc(arenaState.toolFilter)}">
+        ${[['all', 'All (78)'], ['opus', 'Opus 5.5'], ['neon', 'Gemini 4 Neon'], ['astra', 'GPT-6.2 Astra'], ['fable', 'Claude Fable 5.2'], ['combined', 'Combined']].map(([k, lbl]) => `
+          <button type="button" class="ar-btn ${df === k ? 'dark' : ''}" data-designer-filter="${k}">${esc(lbl)}</button>
+        `).join('')}
+      </div>
+      <div class="ar-tools-grid">
+        ${(filteredTools.length ? filteredTools : TOOL_LINEAGE_SUMMARY.map((x) => ({ name: x.highlights.split(',')[0], designer: x.designer, domain: x.brief, absorbedCount: 0 }))).map((t) => `
+          <div class="ar-tool-tile">
+            <h4>${esc(t.name)}</h4>
+            <div style="font-size:12px;color:#52525b;margin-bottom:6px">${esc(t.domain)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#71717a">
+              <span>Built by <b>${esc(t.designer)}</b></span>
+              ${t.absorbedCount ? `<span class="ar-model-tag">Absorbed +${t.absorbedCount}</span>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else {
+    mainBodyHtml = `
+      <div class="ar-lb-card" style="max-width:920px">
+        <h2 class="ar-hero-title" style="margin-bottom:10px">Evaluation &amp; Sandbox Methodology</h2>
+        <p style="color:#3f3f46;font-size:14.5px">
+          <b>Paired Clinical Environment:</b> Both <b>GUI Health Record (GHR)</b> and <b>Agent Health Record (AHR v2)</b> execute against the exact same underlying PostgreSQL / SQLite clinical store, FHIR R4/R5 resources, DICOM imaging volumes, Whole-Slide Digital Pathology pyramids, and 12-lead WFDB ECG waveforms.
+        </p>
+        <ul style="color:#3f3f46;font-size:14px;line-height:1.7;padding-left:20px">
+          <li><b>Copy-on-Write Branch Isolation (<code>?branch=sandbox-...</code>):</b> Every evaluation run and every interactive visitor session forks an instant copy-on-write sandbox branch from <code>main</code>. Agents can safely place orders, verify medications, draft notes, and file prior authorizations without ever mutating the baseline synthetic patient cohort.</li>
+          <li><b>Deterministic Checkpoint &amp; Database Read-Back Grading:</b> Tasks are scored without an LLM judge across 1–4 objective checkpoints verifying both structured JSON clinical values and live FHIR database write-backs on the sandbox branch.</li>
+          <li><b>Bring Your Own API Key (BYOK):</b> When testing models inside Live GHR or Live AHR, your API key stays in your browser tab's memory and is used solely to relay your active turn to your selected provider (Anthropic, OpenAI, Google Gemini, OpenRouter, or custom OpenAI-compatible endpoints).</li>
+        </ul>
+        <div style="display:flex;gap:10px;margin-top:18px">
+          <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr">Launch Live AHR Sandbox →</button>
+          <button type="button" class="ar-launch-cta ghr" data-launch-platform="ghr">Launch Live GHR Desktop →</button>
+        </div>
+      </div>
+    `;
+  }
+
+  root.innerHTML = `
+    <header class="ar-topbar">
+      <div class="ar-brand-wrap">
+        <button type="button" class="ar-icon-btn" id="ar-toggle-sidebar" aria-label="Toggle leaderboards sidebar" title="Toggle sidebar">☰</button>
+        <div class="ar-brand" id="ar-logo-home">
+          ${arenaLogoSvg(22)}
+          <span>Arena</span>
+          <span class="ar-brand-sub">GHR &amp; AHR</span>
+        </div>
+      </div>
+      <nav class="ar-top-tabs" aria-label="Arena views">
+        <button type="button" class="ar-top-tab ${arenaState.topTab === 'overview' ? 'active' : ''}" data-top-tab="overview">Overview</button>
+        <button type="button" class="ar-top-tab ${arenaState.topTab === 'leaderboards' ? 'active' : ''}" data-top-tab="leaderboards">All Leaderboards</button>
+        <button type="button" class="ar-top-tab ${arenaState.topTab === 'tools' ? 'active' : ''}" data-top-tab="tools">78 MCP Tools</button>
+        <button type="button" class="ar-top-tab ${arenaState.topTab === 'methodology' ? 'active' : ''}" data-top-tab="methodology">Methodology</button>
+      </nav>
+      <div class="ar-top-right">
+        <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
+        <button type="button" class="ar-btn" data-launch-platform="ghr">🖥️ Live GHR</button>
+        <button type="button" class="ar-btn dark" data-launch-platform="ahr">+ Live AHR</button>
+      </div>
+    </header>
+    <div class="ar-body">
+      <aside class="ar-sidebar ${arenaState.sidebarOpen ? '' : 'collapsed'}">
+        <button type="button" class="ar-nav-item ${arenaState.topTab === 'overview' ? 'active' : ''}" data-top-tab="overview"><span>📊 Overview</span></button>
+        <button type="button" class="ar-nav-item ${arenaState.topTab === 'leaderboards' && arenaState.category === 'OVERALL' ? 'active' : ''}" data-cat="OVERALL"><span>🏆 All Leaderboards</span></button>
+        <button type="button" class="ar-nav-item ${arenaState.topTab === 'methodology' ? 'active' : ''}" data-top-tab="methodology"><span>📖 Methodology</span></button>
+
+        <div class="ar-nav-group">Live Platforms</div>
+        <button type="button" class="ar-nav-item" data-launch-platform="ahr"><span>⚡ Agent Health Record</span><span class="ar-nav-pill">78 MCP</span></button>
+        <button type="button" class="ar-nav-item" data-launch-platform="ghr"><span>🖥️ GUI Health Record</span><span class="ar-nav-pill">13 Apps</span></button>
+        <button type="button" class="ar-nav-item ${arenaState.topTab === 'tools' ? 'active' : ''}" data-top-tab="tools"><span>🧰 78 Tools Explorer</span></button>
+
+        <div class="ar-nav-group">Clinical Arenas</div>
+        ${ARENA_CATEGORIES.map((c) => `
+          <button type="button" class="ar-nav-item ${arenaState.topTab === 'leaderboards' && arenaState.category === c.id ? 'active' : ''}" data-cat="${c.id}">
+            <span>${esc(c.label)}</span>
+            <span class="ar-nav-pill">${c.count}</span>
+          </button>
+        `).join('')}
+
+        <div class="ar-nav-group">Workstation</div>
+        <button type="button" class="ar-nav-item" id="ar-classic-signin"><span>🔐 Classic Sign-In Screen</span></button>
+      </aside>
+      <main class="ar-main">
+        <div class="ar-container">${mainBodyHtml}</div>
+      </main>
+    </div>
+  `;
+
+  // Wire events
+  root.querySelector('#ar-toggle-sidebar')?.addEventListener('click', () => {
+    arenaState.sidebarOpen = !arenaState.sidebarOpen;
+    renderArenaHome();
+  });
+  root.querySelector('#ar-logo-home')?.addEventListener('click', () => {
+    arenaState.topTab = 'leaderboards';
+    arenaState.category = 'OVERALL';
+    renderArenaHome();
+  });
+  for (const btn of root.querySelectorAll('[data-top-tab]')) {
+    btn.addEventListener('click', () => {
+      arenaState.topTab = btn.dataset.topTab;
+      renderArenaHome();
+    });
+  }
+  for (const btn of root.querySelectorAll('[data-cat]')) {
+    btn.addEventListener('click', () => {
+      arenaState.topTab = 'leaderboards';
+      arenaState.category = btn.dataset.cat;
+      renderArenaHome();
+    });
+  }
+  for (const btn of root.querySelectorAll('[data-metric]')) {
+    btn.addEventListener('click', () => {
+      arenaState.metric = btn.dataset.metric;
+      renderArenaHome();
+    });
+  }
+  for (const sel of root.querySelectorAll('[data-plat-task]')) {
+    sel.addEventListener('change', () => {
+      arenaState.selectedTaskId = sel.value;
+      const found = arenaState.hydratedTasks.find((t) => t.id === sel.value);
+      if (found) arenaState.customPrompt = found.prompt;
+    });
+  }
+  for (const btn of root.querySelectorAll('[data-launch-platform]')) {
+    btn.addEventListener('click', () => enterPlatform(btn.dataset.launchPlatform));
+  }
+  for (const btn of root.querySelectorAll('[data-designer-filter]')) {
+    btn.addEventListener('click', () => {
+      arenaState.designerFilter = btn.dataset.designerFilter;
+      renderArenaHome();
+    });
+  }
+  const searchEl = root.querySelector('#ar-model-search');
+  searchEl?.addEventListener('input', () => {
+    arenaState.searchQuery = searchEl.value;
+    const pos = searchEl.selectionStart;
+    renderArenaHome();
+    const next = root.querySelector('#ar-model-search');
+    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+  });
+  const toolSearchEl = root.querySelector('#ar-tool-cat-search');
+  toolSearchEl?.addEventListener('input', () => {
+    arenaState.toolFilter = toolSearchEl.value;
+    const pos = toolSearchEl.selectionStart;
+    renderArenaHome();
+    const next = root.querySelector('#ar-tool-cat-search');
+    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+  });
+  root.querySelector('#ar-classic-signin')?.addEventListener('click', () => {
+    root.hidden = true;
+    desktopHooks?.showClassicLock?.();
+  });
+}
+
+// ---------- Auth Check & Platform Entry ----------
+async function ensureSignedInForArena(targetPlatform) {
+  const mode = await desktopHooks.reloadAuth();
+  if (mode.email) {
+    if (mode.signedIn) return true;
+    return new Promise((resolve) => showArenaSignInModal(mode, targetPlatform, resolve));
+  }
+  // Local / Demo mode without hosted email cookie
+  if (mode.demo) {
+    const r = await fetch('/auth/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'physician' }),
+    }).then((x) => x.json()).catch(() => null);
+    if (r?.me) desktopHooks.onAuthenticated(r.me);
+    return true;
+  }
+  return true;
+}
+
+function showArenaSignInModal(authMode, targetPlatform, resolve) {
+  const modal = document.getElementById('arena-auth-modal');
+  const roles = authMode.roles?.length ? authMode.roles : [
+    { id: 'physician', label: 'Physician' },
+    { id: 'nurse', label: 'Nurse' },
+    { id: 'pharmacist', label: 'Pharmacist' },
+    { id: 'labtech', label: 'Lab Technologist' },
+    { id: 'coder', label: 'Coder' },
+  ];
+  const platTitle = targetPlatform === 'ahr' ? 'Agent Health Record v2 (78 MCP Tools)' : 'GUI Health Record (Hospital Desktop)';
+  modal.hidden = false;
+  modal.innerHTML = `
+    <div class="ar-modal-card">
+      <h3>Launch ${esc(platTitle)}</h3>
+      <p>Enter your email and clinical role to fork an isolated copy-on-write sandbox branch over the synthetic hospital dataset.</p>
+      <form id="ar-modal-signin-form">
+        <div class="ar-field">
+          <label for="ar-signin-email">Email address</label>
+          <input id="ar-signin-email" type="email" required placeholder="clinician@stanford.edu" autocomplete="email">
+        </div>
+        <div class="ar-field">
+          <label for="ar-signin-role">Clinical Role</label>
+          <select id="ar-signin-role">
+            ${roles.map((r) => `<option value="${esc(r.id)}" ${r.id === 'physician' ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div id="ar-signin-err" style="color:#dc2626;font-size:12.5px;margin-bottom:10px"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" class="ar-btn" id="ar-signin-cancel">Cancel</button>
+          <button type="submit" class="ar-btn blue" id="ar-signin-submit">Enter Live Arena Sandbox →</button>
+        </div>
+      </form>
+    </div>
+  `;
+  modal.querySelector('#ar-signin-cancel').addEventListener('click', () => {
+    modal.hidden = true;
+    resolve(false);
+  });
+  modal.querySelector('#ar-modal-signin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = modal.querySelector('#ar-signin-email').value.trim().toLowerCase();
+    const role = modal.querySelector('#ar-signin-role').value;
+    const errEl = modal.querySelector('#ar-signin-err');
+    const btn = modal.querySelector('#ar-signin-submit');
+    btn.disabled = true;
+    btn.textContent = 'Launching sandbox...';
+    errEl.textContent = '';
+    try {
+      const res = await fetch('/auth/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, role }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Sign-in failed');
+      await desktopHooks.reloadAuth();
+      desktopHooks.onAuthenticated(data.me);
+      modal.hidden = true;
+      resolve(true);
+    } catch (err) {
+      errEl.textContent = err.message;
+      btn.disabled = false;
+      btn.textContent = 'Enter Live Arena Sandbox →';
+    }
+  });
+  modal.querySelector('#ar-signin-email')?.focus();
+}
+
+export async function enterPlatform(platformKey) {
+  // If this host doesn't mount /agent-native/mcp (e.g. standalone gui-health-record.web.app) and user picked AHR, redirect cleanly
+  if (platformKey === 'ahr' && !arenaState.serverInfo.hasAhrMcp && arenaState.serverInfo.ahrUrl.startsWith('http')) {
+    window.location.href = arenaState.serverInfo.ahrUrl;
+    return;
+  }
+
+  const ok = await ensureSignedInForArena(platformKey);
+  if (!ok) return;
+
+  await ensureSandboxBranch(false);
+  await loadHydratedTasks();
+  const curTask = arenaState.hydratedTasks.find((t) => t.id === arenaState.selectedTaskId) || arenaState.hydratedTasks[0];
+  if (curTask && (!arenaState.customPrompt || arenaState.customPrompt.includes('{{'))) {
+    arenaState.customPrompt = curTask.prompt;
+  }
+
+  arenaState.activePlatform = platformKey;
+  const url = new URL(window.location.href);
+  url.searchParams.set('platform', platformKey);
+  if (arenaState.branch) url.searchParams.set('branch', arenaState.branch);
+  history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);
+
+  document.getElementById('arena-home').hidden = true;
+
+  if (platformKey === 'ahr') {
+    document.getElementById('ghr-arena-drawer').hidden = true;
+    document.getElementById('desktop').hidden = true;
+    document.getElementById('lock').hidden = true;
+    clearGhrOverlays();
+    const ahrEl = document.getElementById('ahr-workspace');
+    ahrEl.hidden = false;
+    await renderAhrWorkspace();
+  } else {
+    document.getElementById('ahr-workspace').hidden = true;
+    desktopHooks.showDesktop();
+    ensureGhrMenubarControls();
+    const dr = document.getElementById('ghr-arena-drawer');
+    dr.hidden = false;
+    document.body.classList.add('ghr-drawer-open');
+    renderGhrDrawer();
+  }
+}
+
+export function returnToArenaHome() {
+  if (arenaState.running) arenaState.abortCtrl?.abort();
+  clearGhrOverlays();
+  document.body.classList.remove('ghr-drawer-open');
+  arenaState.activePlatform = null;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('platform');
+  history.replaceState(null, '', url.searchParams.toString() ? `${url.pathname}?${url.searchParams.toString()}` : url.pathname);
+  document.getElementById('ahr-workspace').hidden = true;
+  document.getElementById('ghr-arena-drawer').hidden = true;
+  document.getElementById('arena-home').hidden = false;
+  renderArenaHome();
+}
+
+// ---------- Persist BYOK Form Settings in Tab Session ----------
+function bindProviderControls(container, platformKey, onRerender) {
+  const provSel = container.querySelector('[data-cfg="provider"]');
+  const modSel = container.querySelector('[data-cfg="model"]');
+  const custMod = container.querySelector('[data-cfg="customModel"]');
+  const keyIn = container.querySelector('[data-cfg="apiKey"]');
+  const baseIn = container.querySelector('[data-cfg="baseUrl"]');
+  const harSel = container.querySelector('[data-cfg="harness"]');
+  const stepsIn = container.querySelector('[data-cfg="maxSteps"]');
+  const taskSel = container.querySelector('[data-cfg="task"]');
+  const promptIn = container.querySelector('[data-cfg="prompt"]');
+
+  provSel?.addEventListener('change', () => {
+    arenaState.provider = provSel.value;
+    sessionStore.set('arena.provider', arenaState.provider);
+    const firstModel = activeModelList(arenaState.provider)[0]?.id || '';
+    arenaState.model = firstModel;
+    sessionStore.set('arena.model', firstModel);
+    onRerender();
+  });
+  modSel?.addEventListener('change', () => {
+    arenaState.model = modSel.value;
+    sessionStore.set('arena.model', arenaState.model);
+  });
+  custMod?.addEventListener('input', () => {
+    arenaState.customModel = custMod.value;
+    sessionStore.set('arena.customModel', arenaState.customModel);
+  });
+  keyIn?.addEventListener('input', () => {
+    arenaState.apiKey = keyIn.value;
+    sessionStore.set('arena.apiKey', arenaState.apiKey);
+  });
+  baseIn?.addEventListener('input', () => {
+    arenaState.baseUrl = baseIn.value;
+    sessionStore.set('arena.baseUrl', arenaState.baseUrl);
+  });
+  harSel?.addEventListener('change', () => {
+    if (platformKey === 'ahr') {
+      arenaState.ahrHarness = harSel.value;
+      sessionStore.set('arena.ahrHarness', harSel.value);
+    } else {
+      arenaState.ghrHarness = harSel.value;
+      sessionStore.set('arena.ghrHarness', harSel.value);
+    }
+  });
+  stepsIn?.addEventListener('change', () => {
+    arenaState.maxSteps = Math.max(3, Math.min(50, Number(stepsIn.value) || 18));
+    sessionStore.set('arena.maxSteps', String(arenaState.maxSteps));
+  });
+  taskSel?.addEventListener('change', () => {
+    arenaState.selectedTaskId = taskSel.value;
+    if (taskSel.value === '__custom__') {
+      arenaState.customPrompt = '';
+      if (promptIn) { promptIn.value = ''; promptIn.focus(); }
+    } else {
+      const t = arenaState.hydratedTasks.find((x) => x.id === taskSel.value);
+      if (t) {
+        arenaState.customPrompt = t.prompt;
+        if (promptIn) promptIn.value = t.prompt;
+      }
+    }
+  });
+  promptIn?.addEventListener('input', () => {
+    arenaState.customPrompt = promptIn.value;
+  });
+}
+
+// ---------- Render Stream Events into Container ----------
+function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
+  if (ev.type === 'metrics' && metricsEl) {
+    metricsEl.innerHTML = `
+      <span>Turn: <b>${ev.turn}</b></span>
+      <span>Calls: <b>${ev.toolCalls}</b></span>
+      <span>Tokens: <b>${(ev.inputTokens + ev.outputTokens).toLocaleString()}</b></span>
+      <span>Est. $/Task: <b>$${ev.costUsd.toFixed(4)}</b></span>
+      <span>Time: <b>${ev.elapsedSec.toFixed(1)}s</b></span>
+    `;
+    return;
+  }
+  if (!streamEl) return;
+  const card = document.createElement('div');
+  if (ev.type === 'status') {
+    card.className = 'ahr-event';
+    card.innerHTML = `<div style="color:#93c5fd;font-size:12px">⚡ ${esc(ev.text)}</div>`;
+  } else if (ev.type === 'assistant_text') {
+    card.className = 'ahr-event';
+    card.innerHTML = `<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">Step ${ev.turn} · Agent Reasoning</div><div style="white-space:pre-wrap;line-height:1.5">${esc(ev.text)}</div>`;
+  } else if (ev.type === 'tool_call') {
+    card.className = 'ahr-event call';
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <code style="color:#60a5fa;font-weight:700">${esc(ev.name)}</code>
+        <span style="font-size:10.5px;color:#94a3b8">${esc(ev.designer || '')}</span>
+      </div>
+      <pre>${esc(JSON.stringify(ev.args || {}, null, 2))}</pre>
+    `;
+  } else if (ev.type === 'tool_result') {
+    card.className = `ahr-event ${ev.isError ? 'error' : 'result'}`;
+    const imgsHtml = (ev.images || []).map((img) => `
+      <div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:6px">🖼️ ${esc(img.label || 'Diagnostic Medical Render')}</div>
+        <img class="ahr-render-img" src="data:${esc(img.mediaType || 'image/png')};base64,${img.base64}" alt="Clinical render">
+      </div>
+    `).join('');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:11.5px;font-weight:600;color:${ev.isError ? '#fca5a5' : '#6ee7b7'}">${ev.isError ? '✕ Error' : '✓ Output'} · <code>${esc(ev.name)}</code></span>
+        <span style="font-size:11px;color:#94a3b8">${ev.latencyMs || 0} ms</span>
+      </div>
+      ${imgsHtml}
+      <pre>${esc(String(ev.text || '').slice(0, 3500))}</pre>
+    `;
+    if (/write|create|order|save|note|task|verify|sign|submit|draft|auth/i.test(ev.name)) {
+      onWriteDetected?.();
+    }
+  } else if (ev.type === 'complete') {
+    card.className = 'ahr-event final';
+    const muts = ev.verify?.sandboxMutations || [];
+    const mutHtml = muts.length
+      ? `<div style="margin-top:8px;padding:7px 10px;background:#064e3b;border-radius:7px;font-size:12px;color:#d1fae5">✓ <b>Sandbox Read-Back Verified:</b> ${muts.map((m) => `${m.action} <code>${esc(m.resourceType)}/${esc(m.id)}</code>`).join(', ')} on <code>${esc(arenaState.branch)}</code></div>`
+      : `<div style="margin-top:8px;font-size:11.5px;color:#93c5fd">✓ Completed in <b>${ev.elapsedSec.toFixed(1)}s</b> · <b>${ev.toolCalls}</b> calls · Est. <b>$${ev.costUsd.toFixed(4)}</b> on isolated sandbox <code>${esc(arenaState.branch)}</code> (main record untouched)</div>`;
+    card.innerHTML = `
+      <div style="font-weight:700;color:#bfdbfe;margin-bottom:6px">🏁 Final Clinical Agent Output</div>
+      <div style="white-space:pre-wrap;line-height:1.55">${esc(ev.finalText || '')}</div>
+      ${mutHtml}
+    `;
+    onWriteDetected?.();
+  } else {
+    return;
+  }
+  streamEl.appendChild(card);
+  streamEl.scrollTop = streamEl.scrollHeight;
+}
+
+// ---------- 2. Render Full-Screen Live AHR v2 Platform ----------
+let liveMcpToolsCache = null;
+
+async function renderAhrWorkspace() {
+  const root = document.getElementById('ahr-workspace');
+  if (!root) return;
+
+  const prov = PROVIDERS.find((p) => p.id === arenaState.provider) || PROVIDERS[0];
+  const models = prov.models;
+  const catalogMeta = arenaState.serverInfo.toolCatalog;
+
+  // Fetch live MCP tools list from /agent-native/mcp
+  if (!liveMcpToolsCache) {
+    try {
+      const mcp = new McpClient(arenaState.branch || 'main');
+      liveMcpToolsCache = await mcp.listTools();
+    } catch {
+      liveMcpToolsCache = (catalogMeta?.tools || []).map((t) => ({ name: t.name, description: t.domain, inputSchema: { type: 'object', properties: {} } }));
+    }
+  }
+  const metaMap = new Map((catalogMeta?.tools || []).map((t) => [t.name, t]));
+  if (!arenaState.selectedMcpTool && liveMcpToolsCache.length) {
+    arenaState.selectedMcpTool = liveMcpToolsCache.find((t) => t.name === 'patient_snapshot')?.name || liveMcpToolsCache[0].name;
+  }
+
+  const previewApps = [
+    ['ehr', 'EHR Chart'],
+    ['pacs', 'PACS DICOM'],
+    ['pathology', 'WSI Pathology'],
+    ['lab', 'Lab (LIS)'],
+    ['pharmacy', 'Pharmacy'],
+    ['beds', 'Beds'],
+    ['monitoring', 'RPM'],
+    ['payer', 'Payer'],
+  ];
+
+  root.innerHTML = `
+    <header class="ahr-topbar">
+      <button type="button" class="ahr-pill" id="ahr-back-arena">← Arena Leaderboards</button>
+      <span style="font-weight:700;color:#f8fafc;font-size:14px">⚡ Agent Health Record v2</span>
+      <span style="font-size:11.5px;color:#93c5fd;background:#172554;padding:2px 8px;border-radius:999px;border:1px solid #1e40af">${liveMcpToolsCache.length || 78} Live MCP Tools</span>
+      <span class="ahr-pill branch" title="Isolated copy-on-write sandbox branch">🌿 ${esc(arenaState.branch || 'sandbox')}</span>
+      <button type="button" class="ahr-pill" id="ahr-reset-sandbox">↺ Reset Sandbox</button>
+      <span style="flex:1"></span>
+      <button type="button" class="ahr-pill" id="ahr-toggle-preview">${arenaState.ahrShowPreview ? '▣ Hide Live Chart Pane' : '▣ Show Live Chart Pane'}</button>
+      <button type="button" class="ahr-pill primary" id="ahr-switch-ghr">Switch to Live GHR Desktop 🖥️</button>
+    </header>
+
+    <div class="ahr-grid ${arenaState.ahrShowPreview ? '' : 'hide-preview'}">
+      <!-- Left: 78 MCP Tools Interactive Workbench -->
+      <aside class="ahr-left-pane">
+        <div class="ahr-pane-head">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <b style="font-size:12.5px">78 Agent-Native MCP Tools</b>
+            <span style="font-size:11px;color:#60a5fa">Click to test live</span>
+          </div>
+          <input type="search" class="ahr-dark-input" id="ahr-tool-search" placeholder="Search MCP tools (e.g. imaging, snapshot, ecg)..." value="${esc(arenaState.toolFilter)}">
+        </div>
+        <div class="ahr-tool-list" id="ahr-tool-list"></div>
+      </aside>
+
+      <!-- Center: BYOK Agent Runner & Multimodal MCP Stream -->
+      <section class="ahr-center-pane">
+        <div class="ahr-config-panel">
+          <div class="ahr-cfg-row">
+            <div class="ahr-cfg-field">
+              <label>API Provider (BYOK)</label>
+              <select class="ahr-dark-input" data-cfg="provider">
+                ${PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === arenaState.provider ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="ahr-cfg-field">
+              <label>Model</label>
+              <select class="ahr-dark-input" data-cfg="model">
+                ${models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="ahr-cfg-field">
+              <label>Custom Model ID (Optional)</label>
+              <input type="text" class="ahr-dark-input" data-cfg="customModel" placeholder="or type any model ID..." value="${esc(arenaState.customModel)}">
+            </div>
+            <div class="ahr-cfg-field">
+              <label>Your API Key (Tab-only)</label>
+              <input type="password" class="ahr-dark-input" data-cfg="apiKey" placeholder="${esc(prov.keyPlaceholder)}" value="${esc(arenaState.apiKey)}" autocomplete="off">
+            </div>
+          </div>
+
+          ${arenaState.provider === 'custom' ? `
+            <div class="ahr-cfg-field">
+              <label>Custom OpenAI-Compatible Base URL</label>
+              <input type="url" class="ahr-dark-input" data-cfg="baseUrl" value="${esc(arenaState.baseUrl)}" placeholder="https://.../v1">
+            </div>
+          ` : ''}
+
+          <div class="ahr-cfg-row">
+            <div class="ahr-cfg-field" style="grid-column: span 2">
+              <label>AHR Agent Harness &amp; Toolset</label>
+              <select class="ahr-dark-input" data-cfg="harness">
+                ${HARNESSES.ahr.map((h) => `<option value="${h.id}" ${h.id === arenaState.ahrHarness ? 'selected' : ''}>${esc(h.name)} [${esc(h.tag)}]</option>`).join('')}
+              </select>
+            </div>
+            <div class="ahr-cfg-field">
+              <label>Max Turns</label>
+              <input type="number" class="ahr-dark-input" data-cfg="maxSteps" min="3" max="40" value="${arenaState.maxSteps}">
+            </div>
+          </div>
+
+          <div class="ahr-cfg-field">
+            <label>Pick a Benchmark Clinical Task or Submit Custom Task</label>
+            <select class="ahr-dark-input" data-cfg="task">
+              ${arenaState.hydratedTasks.map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`).join('')}
+              <option value="__custom__">✍️ Write / Submit Custom Clinical Task...</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <textarea class="ahr-dark-input" data-cfg="prompt" rows="2" style="flex:1;resize:vertical" placeholder="Enter any clinical task for the agent to run against the live synthetic hospital database...">${esc(arenaState.customPrompt)}</textarea>
+            <button type="button" class="ahr-pill primary" id="ahr-run-btn" style="padding:0 18px;font-size:13px;white-space:nowrap">▶ Run Agent</button>
+          </div>
+        </div>
+
+        <div class="ahr-metrics-bar" id="ahr-metrics-bar">
+          <span>MCP Endpoint: <code>/agent-native/mcp?branch=${esc(arenaState.branch)}</code></span>
+          <span>Patients loaded: <b>${arenaState.patients.length || 'Live DB'}</b></span>
+          <span>Ready — paste your API key to run an autonomous model, or click any MCP tool on the left to execute it directly.</span>
+        </div>
+
+        <div class="ahr-stream" id="ahr-stream"></div>
+      </section>
+
+      <!-- Right: Live Synchronized Hospital Record & Viewer on the SAME Sandbox Branch -->
+      ${arenaState.ahrShowPreview ? `
+        <aside class="ahr-right-pane">
+          <div class="ahr-app-tabs">
+            ${previewApps.map(([id, label]) => `<button type="button" class="ahr-app-tab ${arenaState.ahrPreviewApp === id ? 'active' : ''}" data-preview-app="${id}">${esc(label)}</button>`).join('')}
+            <button type="button" class="ahr-app-tab" id="ahr-refresh-frame" title="Refresh live hospital view">↻</button>
+          </div>
+          <iframe class="ahr-live-frame" id="ahr-live-frame" title="Live Synchronized Hospital Record" src="/${arenaState.ahrPreviewApp}/?window=1&branch=${encodeURIComponent(arenaState.branch || 'main')}"></iframe>
+        </aside>
+      ` : ''}
+    </div>
+  `;
+
+  bindProviderControls(root, 'ahr', () => renderAhrWorkspace());
+
+  const drawToolList = () => {
+    const q = (root.querySelector('#ahr-tool-search')?.value || '').trim().toLowerCase();
+    const listEl = root.querySelector('#ahr-tool-list');
+    const items = (liveMcpToolsCache || []).filter((t) => {
+      const m = metaMap.get(t.name);
+      return !q || t.name.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q) || (m?.domain || '').toLowerCase().includes(q);
+    });
+    listEl.innerHTML = items.map((t) => {
+      const m = metaMap.get(t.name);
+      return `
+        <button type="button" class="ahr-tool-btn ${arenaState.selectedMcpTool === t.name ? 'active' : ''}" data-mcp-tool="${esc(t.name)}">
+          <code>${esc(t.name)}</code>
+          <div class="ahr-tool-meta">
+            <span>${esc(m?.designer || 'AHR v2')}</span>
+            <span>${esc((m?.domain || '').split(' ')[0])}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    for (const b of listEl.querySelectorAll('[data-mcp-tool]')) {
+      b.addEventListener('click', () => {
+        arenaState.selectedMcpTool = b.dataset.mcpTool;
+        drawToolList();
+        showManualToolInvoker(b.dataset.mcpTool);
+      });
+    }
+  };
+
+  const showManualToolInvoker = (toolName) => {
+    const tool = (liveMcpToolsCache || []).find((t) => t.name === toolName);
+    if (!tool) return;
+    const meta = metaMap.get(toolName);
+    const streamEl = root.querySelector('#ahr-stream');
+    // Build smart default JSON arguments using first synthetic patient MRN/id
+    const sampleArgs = {};
+    const p0 = arenaState.patients[0];
+    for (const [k, prop] of Object.entries(tool.inputSchema?.properties || {})) {
+      if (/mrn|patient_id|patientid|patient/i.test(k) && p0) {
+        sampleArgs[k] = /mrn/i.test(k) ? p0.mrn : p0.mrn || p0.id;
+      } else if (Array.isArray(prop.enum) && prop.enum.length) {
+        sampleArgs[k] = prop.enum[0];
+      }
+    }
+    const existing = streamEl.querySelector('.ahr-manual-box');
+    if (existing) existing.remove();
+    const box = document.createElement('div');
+    box.className = 'ahr-event ahr-manual-box';
+    box.style.borderColor = '#3b82f6';
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <div>
+          <code style="font-size:13.5px;color:#60a5fa;font-weight:700">${esc(tool.name)}</code>
+          <span style="font-size:11px;color:#94a3b8;margin-left:8px">Designer: <b>${esc(meta?.designer || 'Combined AHR')}</b></span>
+        </div>
+        <button type="button" class="ahr-pill primary" id="ahr-exec-manual-tool">▶ Execute MCP Tool on Sandbox</button>
+      </div>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">${esc((tool.description || '').slice(0, 340))}</div>
+      <textarea class="ahr-dark-input" id="ahr-manual-args" rows="4" style="font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(JSON.stringify(sampleArgs, null, 2))}</textarea>
+    `;
+    streamEl.prepend(box);
+    box.querySelector('#ahr-exec-manual-tool').addEventListener('click', async () => {
+      let parsed = {};
+      try { parsed = JSON.parse(box.querySelector('#ahr-manual-args').value || '{}'); } catch (e) {
+        alert(`Invalid JSON arguments: ${e.message}`);
+        return;
+      }
+      const mcp = new McpClient(arenaState.branch || 'main');
+      appendStreamEvent(streamEl, null, { type: 'tool_call', name: tool.name, args: parsed, designer: meta?.designer || 'Direct MCP' });
+      try {
+        const res = await mcp.callTool(tool.name, parsed);
+        appendStreamEvent(streamEl, null, { type: 'tool_result', name: tool.name, text: res.text, images: res.images, isError: res.isError, latencyMs: res.latencyMs }, () => {
+          const fr = root.querySelector('#ahr-live-frame');
+          if (fr) fr.contentWindow?.location?.reload();
+        });
+      } catch (err) {
+        appendStreamEvent(streamEl, null, { type: 'tool_result', name: tool.name, text: err.message, images: [], isError: true, latencyMs: 0 });
+      }
+    });
+  };
+
+  drawToolList();
+  if (arenaState.selectedMcpTool) showManualToolInvoker(arenaState.selectedMcpTool);
+
+  root.querySelector('#ahr-tool-search')?.addEventListener('input', (e) => {
+    arenaState.toolFilter = e.target.value;
+    drawToolList();
+  });
+  root.querySelector('#ahr-back-arena')?.addEventListener('click', returnToArenaHome);
+  root.querySelector('#ahr-switch-ghr')?.addEventListener('click', () => enterPlatform('ghr'));
+  root.querySelector('#ahr-toggle-preview')?.addEventListener('click', () => {
+    arenaState.ahrShowPreview = !arenaState.ahrShowPreview;
+    renderAhrWorkspace();
+  });
+  root.querySelector('#ahr-reset-sandbox')?.addEventListener('click', async () => {
+    await ensureSandboxBranch(true);
+    liveMcpToolsCache = null;
+    await renderAhrWorkspace();
+  });
+  for (const tab of root.querySelectorAll('[data-preview-app]')) {
+    tab.addEventListener('click', () => {
+      arenaState.ahrPreviewApp = tab.dataset.previewApp;
+      for (const t of root.querySelectorAll('[data-preview-app]')) t.classList.toggle('active', t === tab);
+      const fr = root.querySelector('#ahr-live-frame');
+      if (fr) fr.src = `/${arenaState.ahrPreviewApp}/?window=1&branch=${encodeURIComponent(arenaState.branch || 'main')}`;
+    });
+  }
+  root.querySelector('#ahr-refresh-frame')?.addEventListener('click', () => {
+    root.querySelector('#ahr-live-frame')?.contentWindow?.location?.reload();
+  });
+
+  const runBtn = root.querySelector('#ahr-run-btn');
+  runBtn?.addEventListener('click', async () => {
+    if (arenaState.running) {
+      arenaState.abortCtrl?.abort();
+      return;
+    }
+    const streamEl = root.querySelector('#ahr-stream');
+    const metricsEl = root.querySelector('#ahr-metrics-bar');
+    if (!arenaState.apiKey.trim()) {
+      appendStreamEvent(streamEl, null, { type: 'tool_result', name: 'Configuration', text: 'Please paste your API key (Anthropic, OpenAI, Gemini, or OpenRouter) above to run a live model. You can still test any of the 78 MCP tools on the left without an API key!', isError: true, latencyMs: 0 });
+      root.querySelector('[data-cfg="apiKey"]')?.focus();
+      return;
+    }
+    streamEl.replaceChildren();
+    arenaState.running = true;
+    arenaState.abortCtrl = new AbortController();
+    runBtn.textContent = '■ Stop';
+    runBtn.style.background = '#dc2626';
+
+    try {
+      await runAhrAgent({
+        branch: arenaState.branch || 'main',
+        taskPrompt: arenaState.customPrompt,
+        provider: arenaState.provider,
+        model: resolvedModel(),
+        modelMeta: resolvedModelMeta(),
+        apiKey: arenaState.apiKey.trim(),
+        baseUrl: arenaState.baseUrl,
+        harnessId: arenaState.ahrHarness,
+        maxSteps: arenaState.maxSteps,
+        toolCatalogMeta: catalogMeta,
+        signal: arenaState.abortCtrl.signal,
+        onEvent: (ev) => appendStreamEvent(streamEl, metricsEl, ev, () => {
+          root.querySelector('#ahr-live-frame')?.contentWindow?.location?.reload();
+        }),
+      });
+    } catch (err) {
+      appendStreamEvent(streamEl, metricsEl, { type: 'tool_result', name: 'Agent Run', text: err.message, isError: true, latencyMs: 0 });
+    } finally {
+      arenaState.running = false;
+      runBtn.textContent = '▶ Run Agent';
+      runBtn.style.background = '';
+    }
+  });
+}
+
+// ---------- 3. Render Embedded Live GHR Desktop Arena Controls & Drawer ----------
+function ensureGhrMenubarControls() {
+  const menubar = document.getElementById('menubar');
+  if (!menubar || menubar.querySelector('#ghr-menubar-arena')) return;
+  const right = menubar.querySelector('.right');
+  const wrap = document.createElement('div');
+  wrap.id = 'ghr-menubar-arena';
+  wrap.style.cssText = 'display:inline-flex;align-items:center;gap:0.45rem;margin-left:0.5rem';
+  wrap.innerHTML = `
+    <button type="button" class="arena-bar-btn ghost" id="ghr-bar-home">← Arena Leaderboards</button>
+    <button type="button" class="arena-bar-btn ghost" id="ghr-bar-switch-ahr">Switch to AHR ⚡</button>
+    <button type="button" class="arena-bar-btn ghost" id="ghr-bar-reset" title="Reset isolated sandbox branch">🌿 <span id="ghr-bar-branch">${esc((arenaState.branch || 'main').slice(0, 16))}</span> ↺</button>
+    <button type="button" class="arena-bar-btn" id="ghr-bar-toggle-drawer">🤖 Arena Agent Runner</button>
+  `;
+  menubar.insertBefore(wrap, right);
+
+  wrap.querySelector('#ghr-bar-home').addEventListener('click', returnToArenaHome);
+  wrap.querySelector('#ghr-bar-switch-ahr').addEventListener('click', () => enterPlatform('ahr'));
+  wrap.querySelector('#ghr-bar-reset').addEventListener('click', async () => {
+    const br = await ensureSandboxBranch(true);
+    wrap.querySelector('#ghr-bar-branch').textContent = br.slice(0, 16);
+    for (const f of document.querySelectorAll('#windows iframe')) f.contentWindow?.location?.reload();
+  });
+  wrap.querySelector('#ghr-bar-toggle-drawer').addEventListener('click', () => {
+    const dr = document.getElementById('ghr-arena-drawer');
+    dr.hidden = !dr.hidden;
+    document.body.classList.toggle('ghr-drawer-open', !dr.hidden && !dr.classList.contains('compact'));
+    if (!dr.hidden) renderGhrDrawer();
+  });
+}
+
+function renderGhrDrawer() {
+  const dr = document.getElementById('ghr-arena-drawer');
+  if (!dr) return;
+  const brSpan = document.getElementById('ghr-bar-branch');
+  if (brSpan && arenaState.branch) brSpan.textContent = arenaState.branch.slice(0, 16);
+
+  const prov = PROVIDERS.find((p) => p.id === arenaState.provider) || PROVIDERS[0];
+
+  dr.innerHTML = `
+    <div class="ghr-dr-head">
+      <div>
+        <b style="font-size:13px;color:#fff">🖥️ GHR Live GUI Agent Runner</b>
+        <div style="font-size:10.5px;color:#93c5fd">Sandbox: <code>${esc(arenaState.branch || 'main')}</code></div>
+      </div>
+      <div style="display:flex;gap:5px">
+        <button type="button" class="ahr-pill" id="ghr-dr-compact" title="Compact view">${dr.classList.contains('compact') ? '⤢' : '—'}</button>
+        <button type="button" class="ahr-pill" id="ghr-dr-close" title="Hide drawer">✕</button>
+      </div>
+    </div>
+    <div class="ghr-dr-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div class="ahr-cfg-field">
+          <label>API Provider</label>
+          <select class="ahr-dark-input" data-cfg="provider">
+            ${PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === arenaState.provider ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="ahr-cfg-field">
+          <label>Model</label>
+          <select class="ahr-dark-input" data-cfg="model">
+            ${prov.models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:6px">
+        <div class="ahr-cfg-field">
+          <label>Your API Key (BYOK · Tab-only)</label>
+          <input type="password" class="ahr-dark-input" data-cfg="apiKey" placeholder="${esc(prov.keyPlaceholder)}" value="${esc(arenaState.apiKey)}" autocomplete="off">
+        </div>
+        <div class="ahr-cfg-field">
+          <label>Custom Model ID</label>
+          <input type="text" class="ahr-dark-input" data-cfg="customModel" placeholder="optional..." value="${esc(arenaState.customModel)}">
+        </div>
+      </div>
+      ${arenaState.provider === 'custom' ? `
+        <div class="ahr-cfg-field">
+          <label>Custom Base URL</label>
+          <input type="url" class="ahr-dark-input" data-cfg="baseUrl" value="${esc(arenaState.baseUrl)}">
+        </div>
+      ` : ''}
+      <div style="display:grid;grid-template-columns:1fr 74px;gap:6px">
+        <div class="ahr-cfg-field">
+          <label>GUI Computer-Use Harness</label>
+          <select class="ahr-dark-input" data-cfg="harness">
+            ${HARNESSES.ghr.map((h) => `<option value="${h.id}" ${h.id === arenaState.ghrHarness ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="ahr-cfg-field">
+          <label>Max Steps</label>
+          <input type="number" class="ahr-dark-input" data-cfg="maxSteps" min="3" max="45" value="${arenaState.maxSteps}">
+        </div>
+      </div>
+      <div class="ahr-cfg-field">
+        <label>Clinical Task (or Write Custom)</label>
+        <select class="ahr-dark-input" data-cfg="task">
+          ${arenaState.hydratedTasks.map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`).join('')}
+          <option value="__custom__">✍️ Write Custom Clinical Task...</option>
+        </select>
+      </div>
+      <textarea class="ahr-dark-input" data-cfg="prompt" rows="3" style="resize:vertical">${esc(arenaState.customPrompt)}</textarea>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="ahr-pill primary" id="ghr-run-btn" style="flex:1;justify-content:center;padding:8px">▶ Run Agent on Live GHR Desktop</button>
+      </div>
+      <div id="ghr-metrics-bar" style="font-size:11px;color:#94a3b8;display:flex;flex-wrap:wrap;gap:8px;padding:4px 0">
+        <span>Click Dock icons below anytime, or run a live CUA model above.</span>
+      </div>
+      <div id="ghr-stream" style="display:flex;flex-direction:column;gap:7px"></div>
+    </div>
+  `;
+
+  bindProviderControls(dr, 'ghr', () => renderGhrDrawer());
+
+  dr.querySelector('#ghr-dr-close')?.addEventListener('click', () => { dr.hidden = true; document.body.classList.remove('ghr-drawer-open'); });
+  dr.querySelector('#ghr-dr-compact')?.addEventListener('click', () => {
+    dr.classList.toggle('compact');
+    document.body.classList.toggle('ghr-drawer-open', !dr.hidden && !dr.classList.contains('compact'));
+    dr.querySelector('#ghr-dr-compact').textContent = dr.classList.contains('compact') ? '⤢' : '—';
+  });
+
+  const runBtn = dr.querySelector('#ghr-run-btn');
+  runBtn?.addEventListener('click', async () => {
+    if (arenaState.running) {
+      arenaState.abortCtrl?.abort();
+      return;
+    }
+    const streamEl = dr.querySelector('#ghr-stream');
+    const metricsEl = dr.querySelector('#ghr-metrics-bar');
+    if (!arenaState.apiKey.trim()) {
+      appendStreamEvent(streamEl, null, { type: 'tool_result', name: 'API Key Required', text: 'Paste your API key above to watch the GUI agent drive the Hospital Desktop.', isError: true, latencyMs: 0 });
+      dr.querySelector('[data-cfg="apiKey"]')?.focus();
+      return;
+    }
+    streamEl.replaceChildren();
+    arenaState.running = true;
+    arenaState.abortCtrl = new AbortController();
+    runBtn.textContent = '■ Stop GUI Agent';
+    runBtn.style.background = '#dc2626';
+
+    try {
+      await runGhrAgent({
+        branch: arenaState.branch || 'main',
+        taskPrompt: arenaState.customPrompt,
+        provider: arenaState.provider,
+        model: resolvedModel(),
+        modelMeta: resolvedModelMeta(),
+        apiKey: arenaState.apiKey.trim(),
+        baseUrl: arenaState.baseUrl,
+        harnessId: arenaState.ghrHarness,
+        maxSteps: arenaState.maxSteps,
+        signal: arenaState.abortCtrl.signal,
+        onEvent: (ev) => appendStreamEvent(streamEl, metricsEl, ev),
+      });
+    } catch (err) {
+      appendStreamEvent(streamEl, metricsEl, { type: 'tool_result', name: 'GUI Agent', text: err.message, isError: true, latencyMs: 0 });
+    } finally {
+      arenaState.running = false;
+      runBtn.textContent = '▶ Run Agent on Live GHR Desktop';
+      runBtn.style.background = '';
+    }
+  });
+}
+
+// ---------- Bootstrap Arena ----------
+export async function initArena(hooks) {
+  desktopHooks = hooks;
+
+  if (!document.getElementById('arena-styles')) {
+    const st = document.createElement('style');
+    st.id = 'arena-styles';
+    st.textContent = ARENA_CSS;
+    document.head.appendChild(st);
+  }
+
+  for (const id of ['arena-home', 'ahr-workspace', 'ghr-arena-drawer', 'arena-auth-modal']) {
+    if (!document.getElementById(id)) {
+      const el = document.createElement('div');
+      el.id = id;
+      el.hidden = true;
+      document.body.appendChild(el);
+    }
+  }
+
+  try {
+    const info = await fetch('/api/arena/info').then((r) => (r.ok ? r.json() : null));
+    if (info) arenaState.serverInfo = info;
+  } catch { /* keep defaults */ }
+
+  const params = new URLSearchParams(window.location.search);
+  const askedPlatform = params.get('platform');
+  const inviteHash = /^#invite=/.test(window.location.hash);
+  const curAuth = hooks.getAuthMode?.() || {};
+  const classicLock = params.get('classic') === '1' || inviteHash || (curAuth.restricted && !params.has('arena') && !askedPlatform);
+
+  if (classicLock) {
+    // Allow existing e2e / invite tests (?classic=1 or #invite=...) to use the classic sign-in screen directly
+    ensureGhrMenubarControls();
+    return false;
+  }
+
+  if (askedPlatform === 'ahr' || askedPlatform === 'ghr') {
+    await enterPlatform(askedPlatform);
+    return true;
+  }
+
+  // Default First Page: Show the Arena Home (Platform Picker + Side-by-Side GHR & AHR Leaderboards)!
+  document.getElementById('arena-home').hidden = false;
+  renderArenaHome();
+  ensureGhrMenubarControls();
+  return true;
+}

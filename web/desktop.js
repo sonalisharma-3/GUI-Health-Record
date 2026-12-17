@@ -4,6 +4,7 @@
 import { patientContext } from '/shared/context.js';
 import { identity } from '/shared/fhir.js';
 import { loadRoles } from '/shared/roles.js';
+import { initArena } from '/arena.js';
 
 const $ = (id) => { const el = document.getElementById(id); if (!el) throw new Error(`The workstation page has no #${id} element`); return el; };
 const APPS = [['ehr', 'EHR'], ['pacs', 'PACS'], ['pathology', 'Pathology'], ['lab', 'Lab'], ['pharmacy', 'Pharmacy'], ['beds', 'Beds'], ['monitoring', 'Monitoring'], ['portal', 'Patient Portal'], ['payer', 'Payer']];
@@ -331,4 +332,19 @@ updateAvatar();
 // A browser that thinks it is signed in is believed only while the server agrees (or in a demonstration).
 const stillIn = authMode.email ? authMode.signedIn : store.get('hd.session') === 'in' && (authMode.demo || authMode.signedIn || (!authMode.locked && identity.role === 'administrator'));
 if (authMode.email && authMode.signedIn) { identity.role = authMode.me.role; identity.user = authMode.me.id; if (authMode.me.patientId) patientContext.set(authMode.me.patientId); store.set('hd.session', 'in'); }
-if (stillIn) { await onRoleChange(); showDesktop(); } else { store.set('hd.session', null); showLock(); }
+const arenaHandled = await initArena({
+  getAuthMode: () => authMode,
+  reloadAuth: loadAuthMode,
+  onAuthenticated: (me) => {
+    identity.role = me.role;
+    identity.user = me.operator || me.demo ? "" : me.id;
+    store.set("hd.demo", me.demo ? "1" : null);
+    if (me.role === "patient" && me.patientId) patientContext.set(me.patientId);
+    store.set("hd.session", "in");
+  },
+  showDesktop: async () => { await onRoleChange(); showDesktop(); },
+  showClassicLock: () => showLock(),
+});
+if (!arenaHandled) {
+  if (stillIn) { await onRoleChange(); showDesktop(); } else { store.set("hd.session", null); showLock(); }
+}

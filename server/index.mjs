@@ -40,6 +40,7 @@ import { createObjectStore, describeStorage, testStorage } from './lib/storage.m
 import { ROLES, APPS, INSURER_ROLES, permissionFor, logRoleRefusal } from './lib/roles.mjs';
 import { HttpError, readJson, send, requestContext, operationOutcome, errorStatus } from './lib/http.mjs';
 import { migrateVerified } from './lib/pharmacy.mjs';
+import { createArenaApi } from './lib/arena.mjs';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -56,7 +57,7 @@ export { ROLES };
  * and /auth/logout are answered before this rule, and the wallpapers (pictures only) are served so the sign-in screen
  * shows them. Everything else waits for a session.
  */
-export const SIGN_IN_PAGE = new Set(['/', '/index.html', '/desktop.js', '/shared/ui.css', '/shared/context.js', '/shared/fhir.js', '/shared/roles.js', '/auth/roles']);
+export const SIGN_IN_PAGE = new Set(['/', '/index.html', '/desktop.js', '/arena.js', '/arena-data.js', '/arena-runner.js', '/shared/ui.css', '/shared/context.js', '/shared/fhir.js', '/shared/roles.js', '/auth/roles']);
 /** The audit trail is append-only: a single log entry is never changed or deleted through the API. */
 function refuseLogChange(method, p) {
   if (['DELETE', 'PUT', 'PATCH'].includes(method) && /^\/fhir\/R4\/(AuditEvent|TraceStep)(\/|$)/.test(p)) throw new HttpError(405, 'A log entry is never changed or deleted.', 'append-only');
@@ -133,6 +134,7 @@ export function createApp({ store, webRoot = path.join(REPO_ROOT, 'web'), corsOr
   const ecgApi = createEcgApi({ store, fhir });
   const labApi = createLabApi({ store, fhir });
   const rpmApi = createRpmApi({ store, fhir });
+  const arenaApi = createArenaApi({ store, repoRoot: REPO_ROOT, hasAhrMcp: false });
   const allowed = new Set(corsOrigins);
   // The public addresses this server is reached through (for example the Firebase Hosting link). A request from one of these is from the platform's own pages, not from another site.
   const publicOrigins = new Set(String(process.env.PUBLIC_ORIGINS || '').split(',').map((x) => x.trim().replace(/\/$/, '')).filter(Boolean));
@@ -203,6 +205,7 @@ export function createApp({ store, webRoot = path.join(REPO_ROOT, 'web'), corsOr
         if (req.method === 'POST' && out.status === 200 && ['/auth/signin', '/auth/login', '/auth/demo', '/auth/accept'].includes(p)) warm('sign-in'); // someone is coming in: get the first screens ready
         return send(res, out.status, out.body, { ...cors, ...(out.headers || {}) });
       }
+      if (p === '/api/arena/info' && (req.method === 'GET' || req.method === 'HEAD')) { const out = await arenaApi.handle(req, url); return send(res, out.status, out.body, { ...cors, 'Cache-Control': 'private, no-store' }); }
       refuseLogChange(req.method, p);
       // Admin pages and admin routes do not exist for anyone who is not a signed-in admin.
       if (p === '/admin' || p.startsWith('/admin/')) { const out = signin ? await signin.admin(req, url) : null; if (!out) return send(res, 404, { error: 'Not found' }, cors); if (out.page) return serveStatic(webRoot, url, res); return send(res, out.status, out.raw ? Buffer.from(out.raw) : out.body, { ...cors, ...(out.headers || {}) }); }
@@ -317,6 +320,7 @@ export function createApp({ store, webRoot = path.join(REPO_ROOT, 'web'), corsOr
       // Whole-slide tiles and slide info (plan E.2): read-only, logged once per slide open, never decoded here.
       if (p.startsWith('/pathology/slides/')) { const out = await slideRoutes.handle(req, url, await context('api')); return send(res, out.status, out.raw ? Buffer.from(out.raw) : out.body, { ...cors, ...(out.headers || {}) }); }
       if (p.startsWith('/oauth/') || /^\/fhir\/(R5\/)?SubscriptionTopic(\/|$)/.test(p)) { const io = await interop.handle(req, url, { branch: 'main' }, res); if (io?.done) return; if (io) return send(res, io.status, io.body, { ...cors, ...(io.headers || {}) }); throw new HttpError(404, 'Not found'); }
+      if (p.startsWith('/api/arena/')) { await context('api'); const out = await arenaApi.handle(req, url); return send(res, out.status, out.body, { ...cors, 'Cache-Control': 'private, no-store' }); }
       if (isFhir || p.startsWith('/api/')) {
         await context(isFhir ? 'fhir' : 'api');
         const io = isFhir ? await interop.handle(req, url, ctx, res) : null;
