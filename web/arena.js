@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js?v=29';
+} from '/arena-data.js?v=30';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -418,16 +418,16 @@ const ARENA_CSS = `
   gap: 7px;
 }
 .ar-mode-pill.gui {
-  background: #faf5fd;
+  background: #ffffff;
   color: #1d1d1f;
-  border: 1px solid #d6b6ea;
-  box-shadow: 0 2px 8px rgba(183, 132, 220, 0.14);
+  border: 1px solid #d5deec;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 .ar-mode-pill.gui:hover {
-  background: #f3e4fb;
-  border-color: #b784dc;
+  background: #f8fbff;
+  border-color: #85B5FF;
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(183, 132, 220, 0.24);
+  box-shadow: 0 6px 16px rgba(110, 164, 255, 0.18);
 }
 .ar-mode-pill.ahr {
   background: #1d1d1f;
@@ -744,7 +744,7 @@ const ARENA_CSS = `
   color: #475467;
 }
 .ar-plat-card.ahr .ar-term-bar { background: linear-gradient(90deg, #eef6ff, #f6f9ff); }
-.ar-plat-card.ghr .ar-term-bar { background: linear-gradient(90deg, #faf5fd, #f8f6fc); }
+.ar-plat-card.ghr .ar-term-bar { background: linear-gradient(90deg, #f8fafd, #ffffff); }
 .ar-plat-inner {
   padding: 15px 18px 16px;
   display: flex;
@@ -794,7 +794,7 @@ const ARENA_CSS = `
   font-size: 11.5px;
   color: #334155;
 }
-.ar-plat-card.ghr .ar-stat-chip { background: #faf5fd; border-color: #e7d0f2; }
+.ar-plat-card.ghr .ar-stat-chip { background: #f8fafd; border-color: #d5deec; }
 .ar-stat-chip b { color: #1d1d1f; font-weight: 700; }
 .ar-plat-launch-row {
   display: flex;
@@ -830,8 +830,8 @@ const ARENA_CSS = `
 }
 .ar-launch-cta.ahr { background: #1d1d1f; color: #ffffff; border-color: #1d1d1f; }
 .ar-launch-cta.ahr:hover { background: #2c2c30; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(110,164,255,0.28); }
-.ar-launch-cta.ghr { background: #faf5fd; color: #1d1d1f; border-color: #d6b6ea; }
-.ar-launch-cta.ghr:hover { background: #f3e4fb; border-color: #b784dc; transform: translateY(-1px); }
+.ar-launch-cta.ghr { background: #ffffff; color: #1d1d1f; border-color: #d5deec; }
+.ar-launch-cta.ghr:hover { background: #f8fbff; border-color: #85B5FF; transform: translateY(-1px); }
 
 /* Side-by-Side Leaderboard Terminal Cards */
 .ar-section-bar {
@@ -1065,7 +1065,7 @@ const ARENA_CSS = `
   flex-shrink: 0;
 }
 .ar-rank.r1 { background: #eef6ff; color: #1d4ed8; border: 1px solid #ABD1FF; }
-.ar-rank.r2 { background: #faf5fd; color: #6d28d9; border: 1px solid #E7D0F2; }
+.ar-rank.r2 { background: #f4f7fc; color: #334155; border: 1px solid #d5deec; }
 .ar-rank.r3 { background: #fff1f2; color: #be123c; border: 1px solid #FFDEDE; }
 .ar-model-name {
   font-weight: 600;
@@ -2084,7 +2084,7 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
           <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
           <span>~/leaderboard/${platformKey === 'ahr' ? 'agent-health-record' : 'gui-health-record'}/${categoryId.toLowerCase()}</span>
         </span>
-        <span class="ar-brand-sub" style="${platformKey === 'ghr' ? 'background:#faf5fd;border-color:#E7D0F2;color:#6d28d9' : ''}">${platformKey === 'ahr' ? 'Agent Health Record' : 'GUI Health Record'}</span>
+        <span class="ar-brand-sub" style="${platformKey === 'ghr' ? 'background:#ffffff;border-color:#d5deec;color:#1d1d1f' : ''}">${platformKey === 'ahr' ? 'Agent Health Record' : 'GUI Health Record'}</span>
       </div>
       <div class="ar-lb-body">
       <div class="ar-lb-head">
