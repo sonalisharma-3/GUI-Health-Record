@@ -759,29 +759,6 @@ export const PROVIDERS = [
       { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', inputPer1M: 0.3, outputPer1M: 2.5 },
     ],
   },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter (200+ Models)',
-    keyPlaceholder: 'sk-or-v1-...',
-    models: [
-      { id: 'anthropic/claude-sonnet-4', label: 'Anthropic: Claude Sonnet 4', inputPer1M: 3, outputPer1M: 15 },
-      { id: 'anthropic/claude-opus-4', label: 'Anthropic: Claude Opus 4', inputPer1M: 15, outputPer1M: 75 },
-      { id: 'google/gemini-2.5-pro', label: 'Google: Gemini 2.5 Pro', inputPer1M: 1.25, outputPer1M: 10 },
-      { id: 'openai/gpt-4.1', label: 'OpenAI: GPT-4.1', inputPer1M: 2, outputPer1M: 8 },
-      { id: 'deepseek/deepseek-chat-v3-0324', label: 'DeepSeek V3', inputPer1M: 0.27, outputPer1M: 1.1 },
-      { id: 'qwen/qwen-2.5-72b-instruct', label: 'Qwen 2.5 72B Instruct', inputPer1M: 0.35, outputPer1M: 0.4 },
-      { id: 'x-ai/grok-3-beta', label: 'xAI: Grok 3', inputPer1M: 3, outputPer1M: 15 },
-    ],
-  },
-  {
-    id: 'custom',
-    name: 'Custom OpenAI-Compatible Endpoint',
-    keyPlaceholder: 'Bearer API Key...',
-    defaultBaseUrl: 'https://api.openai.com/v1',
-    models: [
-      { id: 'gpt-4o', label: 'Custom Model ID (edit below)', inputPer1M: 2, outputPer1M: 8 },
-    ],
-  },
 ];
 
 export const HARNESSES = {

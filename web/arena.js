@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js?v=28';
+} from '/arena-data.js?v=29';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -2201,7 +2201,23 @@ function renderArenaHome() {
             </span>
           </div>
           <div class="ar-open-inner">
-            <h1 class="ar-open-title"><span class="ar-hero-prompt">&gt;</span>Healthcare Arena<span class="ar-cursor"></span></h1>
+            <div style="display:inline-flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap">
+              <svg width="52" height="52" viewBox="0 0 56 56" fill="none" aria-hidden="true" style="flex-shrink:0">
+                <line x1="25" y1="6" x2="25" y2="13" stroke="#5b7cfa" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="25" cy="5.5" r="3" fill="#85B5FF"/>
+                <rect x="9" y="13" width="32" height="23" rx="8.5" fill="#EEF4FF" stroke="#5b7cfa" stroke-width="2.4"/>
+                <circle cx="19" cy="23.5" r="2.7" fill="#1d1d1f"/>
+                <circle cx="31" cy="23.5" r="2.7" fill="#1d1d1f"/>
+                <path d="M20 30c2 2.2 8 2.2 10 0" stroke="#5b7cfa" stroke-width="2.2" stroke-linecap="round"/>
+                <rect x="5" y="20.5" width="4" height="8" rx="2" fill="#85B5FF"/>
+                <rect x="41" y="20.5" width="4" height="8" rx="2" fill="#85B5FF"/>
+                <path d="M16 36v5c0 4.5 4 8 9 8s9-3.5 9-8v-5" stroke="#5b7cfa" stroke-width="2.3" stroke-linecap="round"/>
+                <path d="M34 42c5.5 0 10-2.5 10-7.5 0-2.8-1.8-4.5-4-4.5" stroke="#5b7cfa" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="44" cy="34.5" r="4" fill="#ffffff" stroke="#5b7cfa" stroke-width="2.2"/>
+                <circle cx="44" cy="34.5" r="1.4" fill="#85B5FF"/>
+              </svg>
+              <h1 class="ar-open-title"><span class="ar-hero-prompt">&gt;</span>Healthcare Arena<span class="ar-cursor"></span></h1>
+            </div>
             <p class="ar-open-sub">select a live clinical platform to begin</p>
             <div class="ar-pill-row">
               <button type="button" class="ar-mode-pill gui" data-launch-platform="ghr" data-testid="launch-ghr-btn">
@@ -2212,7 +2228,7 @@ function renderArenaHome() {
               </button>
             </div>
             <div class="ar-stack-wrap">
-              <div class="ar-stack-label">benchmark end-to-end across the full hospital stack</div>
+              <div class="ar-stack-label">benchmark end-to-end across the full healthcare landscape</div>
               <div class="ar-stack-chips">
                 <span class="ar-stack-chip">EHR</span>
                 <span class="ar-stack-chip">Radiology PACS</span>
