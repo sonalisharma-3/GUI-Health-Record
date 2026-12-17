@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js?v=30';
+} from '/arena-data.js?v=31';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -1959,6 +1959,7 @@ const arenaState = {
   model: sessionStore.get('arena.model.v2', ''),
   customModel: sessionStore.get('arena.customModel', ''),
   panelView: 'chat', // 'chat' | 'terminal'
+  settingsOpen: false,
   baseUrl: sessionStore.get('arena.baseUrl', 'https://api.openai.com/v1'),
   apiKey: sessionStore.get('arena.apiKey', ''),
   ghrHarness: sessionStore.get('arena.ghrHarness', 'som-vision'),
@@ -3377,7 +3378,7 @@ function renderGhrDrawer() {
         </div>
       </div>
 
-      <div class="ghr-settings-pop" id="ghr-settings-pop" hidden>
+      <div class="ghr-settings-pop" id="ghr-settings-pop" ${arenaState.settingsOpen ? '' : 'hidden'}>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:12px;font-weight:750;color:#1d1d1f">Choose Model &amp; API Key</span>
           <button type="button" class="ghr-icon-btn" id="ghr-pop-close" style="height:22px;min-width:22px">✕</button>
@@ -3429,6 +3430,7 @@ function renderGhrDrawer() {
   const pop = dr.querySelector('#ghr-settings-pop');
   const repPop = dr.querySelector('#ghr-report-pop');
   dr.querySelector('#ghr-open-report')?.addEventListener('click', () => {
+    arenaState.settingsOpen = false;
     pop.hidden = true;
     repPop.hidden = !repPop.hidden;
     if (!repPop.hidden) repPop.querySelector('[data-flag-notes]')?.focus();
@@ -3465,15 +3467,20 @@ function renderGhrDrawer() {
 
   dr.querySelector('#ghr-toggle-key')?.addEventListener('click', () => {
     repPop.hidden = true;
-    pop.hidden = !pop.hidden;
+    arenaState.settingsOpen = pop.hidden;
+    pop.hidden = !arenaState.settingsOpen;
     if (!pop.hidden) pop.querySelector('[data-cfg="apiKey"]')?.focus();
   });
   dr.querySelector('#ghr-toggle-model')?.addEventListener('click', () => {
     repPop.hidden = true;
-    pop.hidden = !pop.hidden;
+    arenaState.settingsOpen = pop.hidden;
+    pop.hidden = !arenaState.settingsOpen;
     if (!pop.hidden) pop.querySelector('[data-cfg="model"]')?.focus();
   });
-  dr.querySelector('#ghr-pop-close')?.addEventListener('click', () => { pop.hidden = true; });
+  dr.querySelector('#ghr-pop-close')?.addEventListener('click', () => {
+    arenaState.settingsOpen = false;
+    pop.hidden = true;
+  });
   dr.querySelector('[data-cfg="apiKey"]')?.addEventListener('input', () => {
     const btn = dr.querySelector('#ghr-toggle-key');
     if (btn) {
@@ -3529,15 +3536,18 @@ function renderGhrDrawer() {
       return;
     }
     if (!resolvedModel()) {
+      arenaState.settingsOpen = true;
       pop.hidden = false;
       pop.querySelector('[data-cfg="model"]')?.focus();
       return;
     }
     if (!arenaState.apiKey.trim()) {
+      arenaState.settingsOpen = true;
       pop.hidden = false;
       pop.querySelector('[data-cfg="apiKey"]')?.focus();
       return;
     }
+    arenaState.settingsOpen = false;
     pop.hidden = true;
     streamEl.replaceChildren();
     const userBubble = document.createElement('div');
