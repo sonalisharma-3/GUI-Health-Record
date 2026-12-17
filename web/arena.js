@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js?v=32';
+} from '/arena-data.js?v=33';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 

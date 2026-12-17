@@ -4,7 +4,7 @@
 import { patientContext } from '/shared/context.js';
 import { identity } from '/shared/fhir.js';
 import { loadRoles } from '/shared/roles.js';
-import { initArena } from '/arena.js?v=32';
+import { initArena } from '/arena.js?v=33';
 
 const $ = (id) => { const el = document.getElementById(id); if (!el) throw new Error(`The workstation page has no #${id} element`); return el; };
 const APPS = [['ehr', 'EHR'], ['pacs', 'PACS'], ['pathology', 'Pathology'], ['lab', 'Lab'], ['pharmacy', 'Pharmacy'], ['beds', 'Beds'], ['monitoring', 'Monitoring'], ['portal', 'Patient Portal'], ['payer', 'Payer']];
