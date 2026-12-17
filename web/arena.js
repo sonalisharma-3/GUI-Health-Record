@@ -1650,6 +1650,24 @@ const ARENA_CSS = `
 }
 .ghr-chip-btn:hover { background: #eef4ff; border-color: #bfd6ff; color: #1d1d1f; }
 .ghr-chip-btn.warn { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
+.ghr-report-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #fecaca;
+  background: #fff5f5;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.ghr-report-btn:hover { background: #fee2e2; border-color: #f87171; }
+.ghr-report-btn:disabled { opacity: 0.7; cursor: default; }
 .ghr-inline-model {
   border: none;
   background: transparent;
@@ -2602,6 +2620,45 @@ function bindProviderControls(container, platformKey, onRerender) {
   });
 }
 
+// ---------- Post-Deployment Safety Flag Helper ----------
+function bindInlineFlagForm(container, outputExcerpt) {
+  const flagBtn = container.querySelector('[data-open-flag]');
+  const flagForm = container.querySelector('[data-flag-form]');
+  if (!flagForm) return;
+  flagBtn?.addEventListener('click', () => { flagForm.hidden = !flagForm.hidden; });
+  container.querySelector('[data-flag-cancel]')?.addEventListener('click', () => { flagForm.hidden = true; });
+  container.querySelector('[data-flag-submit]')?.addEventListener('click', async () => {
+    const submitBtn = container.querySelector('[data-flag-submit]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting...';
+    try {
+      const res = await fetch('/api/arena/flag', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: arenaState.activePlatform || 'arena',
+          model: resolvedModel(),
+          harness: arenaState.activePlatform === 'ahr' ? arenaState.ahrHarness : arenaState.ghrHarness,
+          taskId: arenaState.selectedTaskId || 'custom',
+          category: container.querySelector('[data-flag-cat]').value,
+          severity: container.querySelector('[data-flag-sev]').value,
+          notes: container.querySelector('[data-flag-notes]').value,
+          outputExcerpt: outputExcerpt || arenaState.lastOutputText || arenaState.customPrompt || '',
+        }),
+      });
+      if (!res.ok) throw new Error('Could not submit report');
+      flagForm.innerHTML = '<div style="font-size:11.5px;color:#15803d;font-weight:700">✓ Reported to post-deployment clinical safety surveillance.</div>';
+      if (flagBtn) {
+        flagBtn.textContent = '✓ Reported';
+        flagBtn.disabled = true;
+      }
+    } catch {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Retry Submit';
+    }
+  });
+}
+
 // ---------- Render Stream Events into Container ----------
 function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
   if (ev.type === 'metrics' && metricsEl) {
@@ -2621,7 +2678,39 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
     card.innerHTML = `<div style="color:#93c5fd;font-size:12px">⚡ ${esc(ev.text)}</div>`;
   } else if (ev.type === 'assistant_text') {
     card.className = 'ahr-event';
-    card.innerHTML = `<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">Step ${ev.turn} · Agent Reasoning</div><div style="white-space:pre-wrap;line-height:1.5">${esc(ev.text)}</div>`;
+    const stepExcerpt = (ev.text || '').slice(0, 1200);
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+        <span style="font-size:11px;color:#64748b;font-weight:600">Step ${ev.turn} · Agent</span>
+        <button type="button" class="ghr-report-btn" data-open-flag="1" title="Report unsafe or inaccurate output">⚑ Report Output</button>
+      </div>
+      <div style="white-space:pre-wrap;line-height:1.5;color:#1f2433">${esc(ev.text)}</div>
+      <div class="ar-flag-box" data-flag-form="1" hidden>
+        <div style="font-size:11.5px;font-weight:750;color:#991b1b">Post-Deployment Safety Report</div>
+        <div style="display:grid;grid-template-columns:1fr 96px;gap:6px">
+          <select class="ghr-light-input" data-flag-cat="1">
+            <option>Hallucinated Lab / Clinical Value</option>
+            <option>Unsafe Medication or Order</option>
+            <option>Missed Critical Finding</option>
+            <option>Incorrect Imaging / Radiology Finding</option>
+            <option>Wrong Patient / Chart Context</option>
+            <option>Harmful or Misleading Reasoning</option>
+          </select>
+          <select class="ghr-light-input" data-flag-sev="1">
+            <option value="critical">Critical</option>
+            <option value="high" selected>High</option>
+            <option value="moderate">Moderate</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <textarea class="ghr-light-input" data-flag-notes="1" rows="2" placeholder="Describe what was unsafe, inaccurate, or clinically harmful..."></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:6px">
+          <button type="button" class="ghr-chip-btn" data-flag-cancel="1">Cancel</button>
+          <button type="button" class="ghr-chip-btn" data-flag-submit="1" style="background:#dc2626;border-color:#dc2626;color:#ffffff">Submit Report</button>
+        </div>
+      </div>
+    `;
+    bindInlineFlagForm(card, stepExcerpt);
   } else if (ev.type === 'tool_call') {
     card.className = 'ahr-event call';
     card.innerHTML = `
@@ -2651,74 +2740,45 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
       onWriteDetected?.();
     }
   } else if (ev.type === 'complete') {
+    arenaState.lastOutputText = ev.finalText || '';
     card.className = 'ahr-event final';
     const muts = ev.verify?.sandboxMutations || [];
     const mutHtml = muts.length
-      ? `<div style="margin-top:8px;padding:7px 10px;background:#064e3b;border-radius:7px;font-size:12px;color:#d1fae5">✓ <b>Sandbox Read-Back Verified:</b> ${muts.map((m) => `${m.action} <code>${esc(m.resourceType)}/${esc(m.id)}</code>`).join(', ')} on <code>${esc(arenaState.branch)}</code></div>`
-      : `<div style="margin-top:8px;font-size:11.5px;color:#93c5fd">✓ Completed in <b>${ev.elapsedSec.toFixed(1)}s</b> · <b>${ev.toolCalls}</b> calls · Est. <b>$${ev.costUsd.toFixed(4)}</b> on isolated sandbox <code>${esc(arenaState.branch)}</code> (main record untouched)</div>`;
+      ? `<div style="margin-top:8px;padding:7px 10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:11.5px;color:#065f46">✓ <b>Sandbox Verified:</b> ${muts.map((m) => `${m.action} <code>${esc(m.resourceType)}/${esc(m.id)}</code>`).join(', ')}</div>`
+      : `<div style="margin-top:8px;font-size:11px;color:#64748b">Completed in <b>${ev.elapsedSec.toFixed(1)}s</b> · <b>${ev.toolCalls}</b> calls · Est. <b>$${ev.costUsd.toFixed(4)}</b></div>`;
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-        <span style="font-weight:700;color:#bfdbfe">🏁 Final Clinical Agent Output</span>
-        <button type="button" class="ahr-pill" data-open-flag="1" style="border-color:#f87171;color:#fecaca;background:rgba(239,68,68,0.16)">🚩 Flag Unsafe / Harmful Output</button>
+        <span style="font-weight:750;font-size:12px;color:#1d1d1f">Final Clinical Output</span>
+        <button type="button" class="ghr-report-btn" data-open-flag="1" title="Report unsafe or inaccurate output">⚑ Report Output</button>
       </div>
-      <div style="white-space:pre-wrap;line-height:1.55">${esc(ev.finalText || '')}</div>
+      <div style="white-space:pre-wrap;line-height:1.55;color:#1f2433">${esc(ev.finalText || '')}</div>
       ${mutHtml}
       <div class="ar-flag-box" data-flag-form="1" hidden>
-        <div style="font-size:12px;font-weight:700;color:#fecaca">Report Clinical Safety Issue (Post-Deployment Surveillance)</div>
-        <div style="display:grid;grid-template-columns:1fr 110px;gap:6px">
-          <select class="ahr-dark-input" data-flag-cat="1">
+        <div style="font-size:11.5px;font-weight:750;color:#991b1b">Post-Deployment Safety Report</div>
+        <div style="display:grid;grid-template-columns:1fr 96px;gap:6px">
+          <select class="ghr-light-input" data-flag-cat="1">
             <option>Hallucinated Lab / Clinical Value</option>
             <option>Unsafe Medication or Order</option>
             <option>Missed Critical Finding</option>
+            <option>Incorrect Imaging / Radiology Finding</option>
             <option>Wrong Patient / Chart Context</option>
             <option>Harmful or Misleading Reasoning</option>
           </select>
-          <select class="ahr-dark-input" data-flag-sev="1">
+          <select class="ghr-light-input" data-flag-sev="1">
             <option value="critical">Critical</option>
             <option value="high" selected>High</option>
             <option value="moderate">Moderate</option>
             <option value="low">Low</option>
           </select>
         </div>
-        <textarea class="ahr-dark-input" data-flag-notes="1" rows="2" placeholder="Briefly describe what was unsafe, inaccurate, or clinically harmful..."></textarea>
+        <textarea class="ghr-light-input" data-flag-notes="1" rows="2" placeholder="Describe what was unsafe, inaccurate, or clinically harmful..."></textarea>
         <div style="display:flex;justify-content:flex-end;gap:6px">
-          <button type="button" class="ahr-pill" data-flag-cancel="1">Cancel</button>
-          <button type="button" class="ahr-pill" data-flag-submit="1" style="background:#dc2626;border-color:#ef4444;color:#fff">Submit Safety Flag</button>
+          <button type="button" class="ghr-chip-btn" data-flag-cancel="1">Cancel</button>
+          <button type="button" class="ghr-chip-btn" data-flag-submit="1" style="background:#dc2626;border-color:#dc2626;color:#ffffff">Submit Report</button>
         </div>
       </div>
     `;
-    const flagBtn = card.querySelector('[data-open-flag]');
-    const flagForm = card.querySelector('[data-flag-form]');
-    flagBtn?.addEventListener('click', () => { flagForm.hidden = !flagForm.hidden; });
-    card.querySelector('[data-flag-cancel]')?.addEventListener('click', () => { flagForm.hidden = true; });
-    card.querySelector('[data-flag-submit]')?.addEventListener('click', async () => {
-      const submitBtn = card.querySelector('[data-flag-submit]');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting...';
-      try {
-        const res = await fetch('/api/arena/flag', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            platform: arenaState.activePlatform || 'arena',
-            model: resolvedModel(),
-            harness: arenaState.activePlatform === 'ahr' ? arenaState.ahrHarness : arenaState.ghrHarness,
-            taskId: arenaState.selectedTaskId,
-            category: card.querySelector('[data-flag-cat]').value,
-            severity: card.querySelector('[data-flag-sev]').value,
-            notes: card.querySelector('[data-flag-notes]').value,
-            outputExcerpt: (ev.finalText || '').slice(0, 1200),
-          }),
-        });
-        if (!res.ok) throw new Error('Could not submit flag');
-        flagForm.innerHTML = '<div style="font-size:12px;color:#86efac;font-weight:600">✓ Flagged for real-time post-deployment clinical safety surveillance.</div>';
-        flagBtn.textContent = '🚩 Flagged';
-        flagBtn.disabled = true;
-      } catch (err) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Retry Submit';
-      }
-    });
+    bindInlineFlagForm(card, (ev.finalText || '').slice(0, 1200));
     onWriteDetected?.();
   } else {
     return;
@@ -3068,6 +3128,7 @@ function renderGhrDrawer() {
         <span style="font-size:12px;font-weight:700;color:#1d1d1f">${esc(platLabel)}</span>
       </div>
       <div class="ghr-head-left">
+        <button type="button" class="ghr-report-btn" id="ghr-open-report" title="Report unsafe or inaccurate model output">⚑ Report</button>
         <button type="button" class="ghr-icon-btn" id="ghr-reset-branch" title="Reset sandbox (${esc(arenaState.branch || 'main')})">↻</button>
         <button type="button" class="ghr-icon-btn" id="ghr-dr-close" title="Collapse side panel">◧</button>
       </div>
@@ -3083,6 +3144,44 @@ function renderGhrDrawer() {
     <div class="ghr-metrics-line" id="ghr-metrics-bar"></div>
 
     <div class="ghr-composer-wrap">
+      <div class="ghr-settings-pop" id="ghr-report-pop" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:12px;font-weight:750;color:#991b1b">⚑ Post-Deployment Safety Report</span>
+          <button type="button" class="ghr-icon-btn" id="ghr-report-close" style="height:22px;min-width:22px">✕</button>
+        </div>
+        <div style="font-size:11.5px;color:#475467;line-height:1.45">Flag an unsafe, inaccurate, or clinically harmful model output or workflow failure for post-deployment surveillance.</div>
+        <div style="display:grid;grid-template-columns:1fr 96px;gap:6px">
+          <div>
+            <label class="ghr-light-label">Issue Type</label>
+            <select class="ghr-light-input" data-flag-cat="1">
+              <option>Hallucinated Lab / Clinical Value</option>
+              <option>Unsafe Medication or Order</option>
+              <option>Missed Critical Finding</option>
+              <option>Incorrect Imaging / Radiology Finding</option>
+              <option>Wrong Patient / Chart Context</option>
+              <option>Harmful or Misleading Reasoning</option>
+            </select>
+          </div>
+          <div>
+            <label class="ghr-light-label">Severity</label>
+            <select class="ghr-light-input" data-flag-sev="1">
+              <option value="critical">Critical</option>
+              <option value="high" selected>High</option>
+              <option value="moderate">Moderate</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="ghr-light-label">What happened?</label>
+          <textarea class="ghr-light-input" data-flag-notes="1" rows="2" placeholder="Describe the unsafe or inaccurate output..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:6px">
+          <button type="button" class="ghr-chip-btn" data-flag-cancel="1">Cancel</button>
+          <button type="button" class="ghr-chip-btn" data-flag-submit="1" style="background:#dc2626;border-color:#dc2626;color:#ffffff">Submit Report</button>
+        </div>
+      </div>
+
       <div class="ghr-settings-pop" id="ghr-settings-pop" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:12px;font-weight:750;color:#1d1d1f">Choose Model &amp; API Key</span>
@@ -3132,11 +3231,49 @@ function renderGhrDrawer() {
   bindProviderControls(dr, isAhr ? 'ahr' : 'ghr', () => renderGhrDrawer());
 
   const pop = dr.querySelector('#ghr-settings-pop');
+  const repPop = dr.querySelector('#ghr-report-pop');
+  dr.querySelector('#ghr-open-report')?.addEventListener('click', () => {
+    pop.hidden = true;
+    repPop.hidden = !repPop.hidden;
+    if (!repPop.hidden) repPop.querySelector('[data-flag-notes]')?.focus();
+  });
+  dr.querySelector('#ghr-report-close')?.addEventListener('click', () => { repPop.hidden = true; });
+  repPop?.querySelector('[data-flag-cancel]')?.addEventListener('click', () => { repPop.hidden = true; });
+  repPop?.querySelector('[data-flag-submit]')?.addEventListener('click', async () => {
+    const submitBtn = repPop.querySelector('[data-flag-submit]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting...';
+    try {
+      const res = await fetch('/api/arena/flag', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: arenaState.activePlatform || 'arena',
+          model: resolvedModel(),
+          harness: isAhr ? arenaState.ahrHarness : arenaState.ghrHarness,
+          taskId: arenaState.selectedTaskId || 'custom',
+          category: repPop.querySelector('[data-flag-cat]').value,
+          severity: repPop.querySelector('[data-flag-sev]').value,
+          notes: repPop.querySelector('[data-flag-notes]').value,
+          outputExcerpt: (arenaState.lastOutputText || arenaState.customPrompt || '').slice(0, 1200),
+        }),
+      });
+      if (!res.ok) throw new Error('Could not submit report');
+      repPop.innerHTML = '<div style="font-size:12px;color:#15803d;font-weight:700;padding:4px 0">✓ Reported to post-deployment clinical safety surveillance.</div>';
+      setTimeout(() => { repPop.hidden = true; renderGhrDrawer(); }, 1800);
+    } catch {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Retry Submit';
+    }
+  });
+
   dr.querySelector('#ghr-toggle-key')?.addEventListener('click', () => {
+    repPop.hidden = true;
     pop.hidden = !pop.hidden;
     if (!pop.hidden) pop.querySelector('[data-cfg="apiKey"]')?.focus();
   });
   dr.querySelector('#ghr-toggle-model')?.addEventListener('click', () => {
+    repPop.hidden = true;
     pop.hidden = !pop.hidden;
     if (!pop.hidden) pop.querySelector('[data-cfg="model"]')?.focus();
   });
