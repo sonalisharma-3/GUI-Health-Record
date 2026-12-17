@@ -7,6 +7,8 @@ import {
   ARENA_META,
   LEADERBOARD_DATA,
   BENCHMARK_SUITES,
+  OVERALL_AVERAGE_SUITE,
+  TASK_WORKFLOW_SUITES,
   ARENA_CATEGORIES,
   PROVIDERS,
   HARNESSES,
@@ -1504,8 +1506,8 @@ const sessionStore = {
 
 const arenaState = {
   topTab: 'home', // 'home' | 'leaderboard' | 'about'
-  suiteId: 'mimic_iv_agent', // 'mimic_iv_agent' | 'health_cua' | 'physicianbench'
-  metric: 'pass_pct', // 'pass_pct' | 'completion_pct'
+  suiteId: 'overall_avg', // 'overall_avg' | 'mimic_iv_agent' | 'health_cua' | 'physicianbench' | 'all' | 'wf-*'
+  metric: 'completion_pct', // 'pass_pct' | 'completion_pct'
   searchQuery: '',
   sidebarOpen: true,
   activePlatform: null, // null (Arena Home) | 'ghr' | 'ahr'
@@ -1789,14 +1791,24 @@ function renderArenaHome() {
       </div>
     `;
   } else if (arenaState.topTab === 'leaderboard') {
+    const ALL_SELECTABLE_SUITES = [OVERALL_AVERAGE_SUITE, ...BENCHMARK_SUITES, ...TASK_WORKFLOW_SUITES];
     const useComp = arenaState.metric === 'completion_pct';
     const metricTitle = useComp ? 'Completion Score (%)' : 'Task Success Rate (%)';
     const isAllView = arenaState.suiteId === 'all';
-    const activeSuite = isAllView ? BENCHMARK_SUITES[0] : (BENCHMARK_SUITES.find((s) => s.id === arenaState.suiteId) || BENCHMARK_SUITES[0]);
+    const activeSuite = isAllView
+      ? OVERALL_AVERAGE_SUITE
+      : (ALL_SELECTABLE_SUITES.find((s) => s.id === arenaState.suiteId) || OVERALL_AVERAGE_SUITE);
     const panelPrefixes = ['A.', 'B.', 'C.'];
 
+    const sortRows = (rows) => [...rows].sort((a, b) => {
+      const sa = (useComp ? a.ahrComp : a.ahrPass) ?? -1;
+      const sb = (useComp ? b.ahrComp : b.ahrPass) ?? -1;
+      if (sb !== sa) return sb - sa;
+      return (a.ahrSec ?? 9999) - (b.ahrSec ?? 9999);
+    });
+
     const renderBarRows = (s) => {
-      const sorted = [...s.rows].sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1));
+      const sorted = sortRows(s.rows);
       return sorted.map((m) => {
         const gVal = useComp ? m.ghrComp : m.ghrPass;
         const aVal = useComp ? m.ahrComp : m.ahrPass;
@@ -1831,13 +1843,12 @@ function renderArenaHome() {
         }).join('')
       : `
         <div class="ar-p3-box" style="padding:18px 20px">
-          <div class="ar-p3-title" style="font-size:14.5px;margin-bottom:6px">${esc(activeSuite.label)} (${activeSuite.id === 'physicianbench' ? '100' : '150'} tasks)</div>
+          <div class="ar-p3-title" style="font-size:14.5px;margin-bottom:6px">${esc(activeSuite.label)} (${esc(activeSuite.badge || `${activeSuite.taskCount || 150} tasks`)})</div>
           <div class="ar-p3-single-rows">${renderBarRows(activeSuite)}</div>
         </div>
       `;
 
-    const summaryTableRows = [...activeSuite.rows]
-      .sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1))
+    const summaryTableRows = sortRows(activeSuite.rows)
       .map((m, idx) => {
         const gVal = useComp ? m.ghrComp : m.ghrPass;
         const aVal = useComp ? m.ahrComp : m.ahrPass;
@@ -1862,17 +1873,23 @@ function renderArenaHome() {
       <div class="ar-section-bar" style="margin-bottom:14px">
         <div>
           <h2 class="ar-section-title">Leaderboard</h2>
-          <div style="font-size:13px;color:#6e6e73">${isAllView ? 'Paired model performance on GUI Health Record vs. Agent Health Record across all three benchmarks' : esc(activeSuite.subtitle)}</div>
+          <div style="font-size:13px;color:#6e6e73">${isAllView ? 'Paired model performance across both EHR and Medical Imaging / Radiology benchmarks' : esc(activeSuite.desc || '')}</div>
         </div>
         <div class="ar-lb-controls">
           <label class="ar-bench-select-wrap">
-            <span class="ar-bench-select-label">Benchmark</span>
-            <select id="ar-bench-select" class="ar-bench-select" aria-label="Select benchmark">
-              ${BENCHMARK_SUITES.map((s) => {
-                const countNum = s.id === 'physicianbench' ? '100' : '150';
-                return `<option value="${s.id}" ${arenaState.suiteId === s.id ? 'selected' : ''}>${esc(s.label)} (${countNum} tasks)</option>`;
-              }).join('')}
-              <option value="all" ${isAllView ? 'selected' : ''}>Compare All Benchmarks (3-panel)</option>
+            <span class="ar-bench-select-label">View</span>
+            <select id="ar-bench-select" class="ar-bench-select" aria-label="Select benchmark or clinical task">
+              <optgroup label="Overall &amp; By Benchmark">
+                <option value="overall_avg" ${arenaState.suiteId === 'overall_avg' ? 'selected' : ''}>Overall Average (All 3 Benchmarks · 400 tasks)</option>
+                ${BENCHMARK_SUITES.map((s) => {
+                  const labelExtra = s.id === 'mimic_iv_agent' ? 'EHR + Radiology · 150 tasks' : (s.id === 'physicianbench' ? '100 tasks' : '150 tasks');
+                  return `<option value="${s.id}" ${arenaState.suiteId === s.id ? 'selected' : ''}>${esc(s.label)} (${labelExtra})</option>`;
+                }).join('')}
+                <option value="all" ${isAllView ? 'selected' : ''}>Compare All 3 Benchmarks (Side-by-Side)</option>
+              </optgroup>
+              <optgroup label="By Clinical Task (EHR + Medical Imaging)">
+                ${TASK_WORKFLOW_SUITES.map((s) => `<option value="${s.id}" ${arenaState.suiteId === s.id ? 'selected' : ''}>${esc(s.label)} (${s.taskCount} tasks)</option>`).join('')}
+              </optgroup>
             </select>
           </label>
           <div class="ar-metric-toggle" role="tablist">
@@ -2027,7 +2044,7 @@ function renderArenaHome() {
   root.querySelector('#ar-bench-select')?.addEventListener('change', (e) => {
     arenaState.topTab = 'leaderboard';
     arenaState.suiteId = e.target.value;
-    const found = BENCHMARK_SUITES.find((s) => s.id === arenaState.suiteId);
+    const found = [OVERALL_AVERAGE_SUITE, ...BENCHMARK_SUITES, ...TASK_WORKFLOW_SUITES].find((s) => s.id === arenaState.suiteId);
     if (found) arenaState.metric = found.defaultMetric;
     renderArenaHome();
   });

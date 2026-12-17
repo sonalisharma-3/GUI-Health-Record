@@ -472,7 +472,7 @@ export const BENCHMARK_SUITES = [
     label: 'MIMIC-IV-Agent',
     badge: '150 tasks',
     defaultMetric: 'pass_pct',
-    desc: '150 paired held-out clinical tasks evaluated across 9 frontier models on GUI Health Record vs. Agent Health Record.',
+    desc: '150 paired held-out tasks built from MIMIC-IV and MIMIC-CXR evaluating 9 frontier models across both EHR and Medical Imaging / Radiology workflows.',
     rows: [
       { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrN: 150, ghrN: 150, ahrPass: 94.0, ghrPass: 64.0, ahrComp: 96.7, ghrComp: 74.7, ahrSec: 35, ghrSec: 398 },
       { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 94.0, ghrPass: 70.0, ahrComp: 96.9, ghrComp: 77.2, ahrSec: 116, ghrSec: 526 },
@@ -517,6 +517,198 @@ export const BENCHMARK_SUITES = [
       { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrN: 21, ghrN: 0, ahrPass: 4.8, ghrPass: null, ahrComp: 59.4, ghrComp: null, ahrSec: 428, ghrSec: null },
       { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrN: 97, ghrN: 96, ahrPass: 6.2, ghrPass: 2.1, ahrComp: 58.5, ghrComp: 45.5, ahrSec: 139, ghrSec: 101 },
       { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrN: 96, ghrN: 100, ahrPass: 6.2, ghrPass: 1.0, ahrComp: 50.7, ghrComp: 32.4, ahrSec: 178, ghrSec: 104 },
+    ],
+  },
+];
+
+export const OVERALL_AVERAGE_SUITE = (() => {
+  const byModel = new Map();
+  for (const s of BENCHMARK_SUITES) {
+    for (const r of s.rows) {
+      if (!byModel.has(r.id)) {
+        byModel.set(r.id, {
+          id: r.id,
+          name: r.name,
+          provider: r.provider,
+          ahrPassList: [],
+          ghrPassList: [],
+          ahrCompList: [],
+          ghrCompList: [],
+          ahrSecList: [],
+          ghrSecList: [],
+          ahrN: 0,
+          ghrN: 0,
+        });
+      }
+      const acc = byModel.get(r.id);
+      if (r.ahrPass != null) acc.ahrPassList.push(r.ahrPass);
+      if (r.ghrPass != null) acc.ghrPassList.push(r.ghrPass);
+      if (r.ahrComp != null) acc.ahrCompList.push(r.ahrComp);
+      if (r.ghrComp != null) acc.ghrCompList.push(r.ghrComp);
+      if (r.ahrSec != null) acc.ahrSecList.push(r.ahrSec);
+      if (r.ghrSec != null) acc.ghrSecList.push(r.ghrSec);
+      acc.ahrN += r.ahrN || 0;
+      acc.ghrN += r.ghrN || 0;
+    }
+  }
+  const avg = (arr) => (arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)) : null);
+  const rows = [...byModel.values()].map((acc) => ({
+    id: acc.id,
+    name: acc.name,
+    provider: acc.provider,
+    ahrN: acc.ahrN,
+    ghrN: acc.ghrN,
+    benchCount: acc.ahrPassList.length,
+    ahrPass: avg(acc.ahrPassList),
+    ghrPass: avg(acc.ghrPassList),
+    ahrComp: avg(acc.ahrCompList),
+    ghrComp: avg(acc.ghrCompList),
+    ahrSec: avg(acc.ahrSecList),
+    ghrSec: avg(acc.ghrSecList),
+  }));
+  return {
+    id: 'overall_avg',
+    label: 'Overall Average (All 3 Benchmarks)',
+    badge: '400 tasks',
+    taskCount: 400,
+    defaultMetric: 'completion_pct',
+    desc: 'Macro-averaged performance across MIMIC-IV-Agent (EHR + Radiology, 150), Health-CUA (150), and PhysicianBench (100).',
+    rows,
+  };
+})();
+
+export const TASK_WORKFLOW_SUITES = [
+  {
+    id: 'wf-radiology',
+    label: 'Longitudinal CXR & Radiology Review',
+    badge: '11 tasks',
+    taskCount: 11,
+    defaultMetric: 'pass_pct',
+    desc: 'Serial CXR comparison, PACS measurements, incidental findings, and report triage across live DICOM imaging.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 18.2, ahrComp: 54.5, ahrSec: 102.3, ahrN: 11, ghrPass: 9.1, ghrComp: 40.2, ghrSec: 634.5, ghrN: 11 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 18.2, ahrComp: 58.3, ahrSec: 288.5, ahrN: 11, ghrPass: 0.0, ghrComp: 37.9, ghrSec: 865.7, ghrN: 11 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 18.2, ahrComp: 53.0, ahrSec: 173.9, ahrN: 11, ghrPass: 0.0, ghrComp: 40.9, ghrSec: 687.2, ghrN: 11 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 0.0, ahrComp: 51.5, ahrSec: 123.9, ahrN: 11, ghrPass: 27.3, ghrComp: 58.3, ghrSec: 455.0, ghrN: 11 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 0.0, ahrComp: 20.5, ahrSec: 488.2, ahrN: 11, ghrPass: 0.0, ghrComp: 16.7, ghrSec: 1058.8, ghrN: 11 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 0.0, ahrComp: 54.5, ahrSec: 69.2, ahrN: 11, ghrPass: 0.0, ghrComp: 22.7, ghrSec: 84.2, ghrN: 11 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 9.1, ahrComp: 54.5, ahrSec: 66.6, ahrN: 11, ghrPass: 0.0, ghrComp: 22.7, ghrSec: 67.3, ghrN: 11 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 9.1, ahrComp: 54.5, ahrSec: 56.6, ahrN: 11, ghrPass: 9.1, ghrComp: 31.8, ghrSec: 321.6, ghrN: 11 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 9.1, ahrComp: 51.5, ahrSec: 85.2, ahrN: 11, ghrPass: 9.1, ghrComp: 37.9, ghrSec: 146.3, ghrN: 11 },
+    ],
+  },
+  {
+    id: 'wf-ecg',
+    label: '12-Lead ECG Interpretation & Drafting',
+    badge: '42 tasks',
+    taskCount: 42,
+    defaultMetric: 'pass_pct',
+    desc: 'Waveform review, rhythm/AF detection, interval measurement, and structured ECG report drafting.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 20.4, ahrN: 42, ghrPass: 100.0, ghrComp: 100.0, ghrSec: 167.5, ghrN: 42 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 47.8, ahrN: 42, ghrPass: 100.0, ghrComp: 100.0, ghrSec: 230.0, ghrN: 42 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 38.0, ahrN: 42, ghrPass: 71.4, ghrComp: 71.4, ghrSec: 306.9, ghrN: 42 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 19.7, ahrN: 42, ghrPass: 100.0, ghrComp: 100.0, ghrSec: 197.0, ghrN: 42 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 97.6, ahrComp: 97.6, ahrSec: 108.4, ahrN: 42, ghrPass: 100.0, ghrComp: 100.0, ghrSec: 260.5, ghrN: 42 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 26.5, ahrN: 42, ghrPass: 85.7, ghrComp: 85.7, ghrSec: 85.3, ghrN: 42 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 31.9, ahrN: 42, ghrPass: 73.8, ghrComp: 73.8, ghrSec: 206.2, ghrN: 42 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 97.6, ahrComp: 99.2, ahrSec: 14.1, ahrN: 42, ghrPass: 64.3, ghrComp: 64.3, ghrSec: 252.8, ghrN: 42 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 95.2, ahrComp: 98.4, ahrSec: 33.0, ahrN: 42, ghrPass: 38.1, ghrComp: 44.0, ghrSec: 161.5, ghrN: 42 },
+    ],
+  },
+  {
+    id: 'wf-pharmacy',
+    label: 'Pharmacy & MAR Medication Audits',
+    badge: '20 tasks',
+    taskCount: 20,
+    defaultMetric: 'pass_pct',
+    desc: 'Medication administration reconciliation, cumulative dose audits, and renal/allergy safety checks.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 62.5, ahrN: 20, ghrPass: 0.0, ghrComp: 0.0, ghrSec: 1129.8, ghrN: 20 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 287.6, ahrN: 20, ghrPass: 55.0, ghrComp: 55.0, ghrSec: 813.2, ghrN: 20 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 95.0, ahrComp: 95.0, ahrSec: 212.7, ahrN: 20, ghrPass: 75.0, ghrComp: 75.0, ghrSec: 612.0, ghrN: 20 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 173.5, ahrN: 4, ghrPass: 5.0, ghrComp: 5.0, ghrSec: 1187.2, ghrN: 20 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 90.0, ahrComp: 90.0, ahrSec: 364.2, ahrN: 20, ghrPass: 10.0, ghrComp: 10.0, ghrSec: 1127.3, ghrN: 20 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 95.0, ahrComp: 95.0, ahrSec: 70.2, ahrN: 20, ghrPass: 40.0, ghrComp: 45.0, ghrSec: 143.2, ghrN: 20 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 59.3, ahrN: 20, ghrPass: 20.0, ghrComp: 26.7, ghrSec: 230.9, ghrN: 20 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 85.0, ahrComp: 93.3, ahrSec: 36.0, ahrN: 20, ghrPass: 0.0, ghrComp: 1.7, ghrSec: 590.9, ghrN: 20 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 80.0, ahrComp: 91.7, ahrSec: 164.0, ahrN: 20, ghrPass: 5.0, ghrComp: 20.0, ghrSec: 284.9, ghrN: 20 },
+    ],
+  },
+  {
+    id: 'wf-deterioration',
+    label: 'Clinical Deterioration & Lab Alerting',
+    badge: '27 tasks',
+    taskCount: 27,
+    defaultMetric: 'pass_pct',
+    desc: 'AKI staging, hemoglobin drop, hyperkalemia, hyponatremia, and pleural fluid Light criteria analysis.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 18.9, ahrN: 27, ghrPass: 81.5, ghrComp: 85.2, ghrSec: 333.7, ghrN: 27 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 103.6, ahrN: 27, ghrPass: 100.0, ghrComp: 100.0, ghrSec: 397.5, ghrN: 27 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 92.6, ahrComp: 97.5, ahrSec: 71.5, ahrN: 27, ghrPass: 88.9, ghrComp: 92.6, ghrSec: 302.6, ghrN: 27 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 34.1, ahrN: 7, ghrPass: 85.2, ghrComp: 87.7, ghrSec: 264.0, ghrN: 27 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 222.1, ahrN: 27, ghrPass: 81.5, ghrComp: 81.5, ghrSec: 784.2, ghrN: 27 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 85.2, ahrComp: 95.1, ahrSec: 23.6, ahrN: 27, ghrPass: 70.4, ghrComp: 81.5, ghrSec: 117.2, ghrN: 27 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 81.5, ahrComp: 92.6, ahrSec: 27.4, ahrN: 27, ghrPass: 74.1, ghrComp: 85.2, ghrSec: 119.6, ghrN: 27 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 88.9, ahrComp: 93.8, ahrSec: 17.1, ahrN: 27, ghrPass: 59.3, ghrComp: 66.7, ghrSec: 348.4, ghrN: 27 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 63.0, ahrComp: 86.4, ahrSec: 29.7, ahrN: 27, ghrPass: 51.9, ghrComp: 67.9, ghrSec: 257.5, ghrN: 27 },
+    ],
+  },
+  {
+    id: 'wf-payer',
+    label: 'Prior Auth, Insurance & Payer Appeals',
+    badge: '25 tasks',
+    taskCount: 25,
+    defaultMetric: 'pass_pct',
+    desc: 'Coverage verification, prior authorization checks, patient cost estimates, and medical-necessity appeals.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 34.0, ahrN: 25, ghrPass: 72.0, ghrComp: 89.3, ghrSec: 415.8, ghrN: 25 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 92.1, ahrN: 25, ghrPass: 96.0, ghrComp: 97.3, ghrSec: 436.0, ghrN: 25 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 80.1, ahrN: 25, ghrPass: 96.0, ghrComp: 97.3, ghrSec: 385.2, ghrN: 25 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 32.4, ahrN: 25, ghrPass: 96.0, ghrComp: 97.3, ghrSec: 446.2, ghrN: 25 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 96.0, ahrComp: 96.0, ahrSec: 292.7, ahrN: 25, ghrPass: 88.0, ghrComp: 88.0, ghrSec: 732.5, ghrN: 25 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 38.1, ahrN: 25, ghrPass: 56.0, ghrComp: 65.3, ghrSec: 104.9, ghrN: 25 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 34.5, ahrN: 25, ghrPass: 60.0, ghrComp: 64.0, ghrSec: 181.0, ghrN: 25 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 16.3, ahrN: 25, ghrPass: 52.0, ghrComp: 62.7, ghrSec: 243.4, ghrN: 25 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 47.0, ahrN: 25, ghrPass: 4.0, ghrComp: 26.0, ghrSec: 107.7, ghrN: 25 },
+    ],
+  },
+  {
+    id: 'wf-admin',
+    label: 'Hospital Admin, Coding & Billing',
+    badge: '19 tasks',
+    taskCount: 19,
+    defaultMetric: 'pass_pct',
+    desc: 'Encounter auditing, ICD-10/CPT coding queues, and administrative retrieval across hospital charts.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 26.8, ahrN: 19, ghrPass: 42.1, ghrComp: 80.7, ghrSec: 92.7, ghrN: 19 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 44.2, ahrN: 19, ghrPass: 42.1, ghrComp: 80.7, ghrSec: 503.2, ghrN: 19 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 31.2, ahrN: 19, ghrPass: 42.1, ghrComp: 80.7, ghrSec: 292.5, ghrN: 19 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 12.9, ahrN: 19, ghrPass: 42.1, ghrComp: 80.7, ghrSec: 105.0, ghrN: 19 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 158.0, ahrN: 19, ghrPass: 47.4, ghrComp: 50.9, ghrSec: 745.0, ghrN: 19 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 94.7, ahrComp: 98.2, ahrSec: 57.6, ahrN: 19, ghrPass: 42.1, ghrComp: 78.9, ghrSec: 114.9, ghrN: 19 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 36.5, ahrN: 19, ghrPass: 42.1, ghrComp: 80.7, ghrSec: 95.2, ghrN: 19 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 94.7, ahrComp: 98.2, ahrSec: 13.6, ahrN: 19, ghrPass: 36.8, ghrComp: 78.9, ghrSec: 94.5, ghrN: 19 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 34.2, ahrN: 19, ghrPass: 26.3, ghrComp: 47.4, ghrSec: 43.9, ghrN: 19 },
+    ],
+  },
+  {
+    id: 'wf-oncology',
+    label: 'Oncology Staging & Causal Synthesis',
+    badge: '6 tasks',
+    taskCount: 6,
+    defaultMetric: 'pass_pct',
+    desc: 'Cross-document cancer staging, pathology correlation, and multi-visit causal clinical synthesis.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 30.0, ahrN: 6, ghrPass: 83.3, ghrComp: 83.3, ghrSec: 317.0, ghrN: 6 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 99.5, ahrN: 6, ghrPass: 83.3, ghrComp: 83.3, ghrSec: 541.0, ghrN: 6 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 55.2, ahrN: 6, ghrPass: 83.3, ghrComp: 91.7, ghrSec: 412.2, ghrN: 6 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrPass: 100.0, ahrComp: 100.0, ahrSec: 21.0, ahrN: 6, ghrPass: 100.0, ghrComp: 100.0, ghrSec: 156.8, ghrN: 6 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrPass: 83.3, ahrComp: 91.7, ahrSec: 386.3, ahrN: 6, ghrPass: 83.3, ghrComp: 83.3, ghrSec: 902.8, ghrN: 6 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrPass: 83.3, ahrComp: 91.7, ahrSec: 29.2, ahrN: 6, ghrPass: 66.7, ghrComp: 70.8, ghrSec: 187.8, ghrN: 6 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrPass: 83.3, ahrComp: 91.7, ahrSec: 31.2, ahrN: 6, ghrPass: 66.7, ghrComp: 66.7, ghrSec: 195.7, ghrN: 6 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrPass: 66.7, ahrComp: 83.3, ahrSec: 23.0, ahrN: 6, ghrPass: 16.7, ghrComp: 34.7, ghrSec: 339.7, ghrN: 6 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrPass: 83.3, ahrComp: 91.7, ahrSec: 41.0, ahrN: 6, ghrPass: 0.0, ghrComp: 22.2, ghrSec: 149.2, ghrN: 6 },
     ],
   },
 ];
