@@ -728,12 +728,11 @@ export const PROVIDERS = [
     name: 'Anthropic',
     keyPlaceholder: 'sk-ant-api03-...',
     models: [
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', inputPer1M: 15, outputPer1M: 75 },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', inputPer1M: 3, outputPer1M: 15 },
+      { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', inputPer1M: 5, outputPer1M: 25 },
       { id: 'claude-opus-4-6', label: 'Claude Opus 4.6', inputPer1M: 15, outputPer1M: 75 },
-      { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 (Recommended)', inputPer1M: 3, outputPer1M: 15 },
-      { id: 'claude-opus-4-20250514', label: 'Claude Opus 4', inputPer1M: 15, outputPer1M: 75 },
-      { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4', inputPer1M: 3, outputPer1M: 15 },
-      { id: 'claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet', inputPer1M: 3, outputPer1M: 15 },
-      { id: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku', inputPer1M: 0.8, outputPer1M: 4 },
+      { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6', inputPer1M: 3, outputPer1M: 15 },
     ],
   },
   {
@@ -741,11 +740,11 @@ export const PROVIDERS = [
     name: 'OpenAI',
     keyPlaceholder: 'sk-proj-...',
     models: [
-      { id: 'gpt-4.1', label: 'GPT-4.1 (Recommended)', inputPer1M: 2, outputPer1M: 8 },
-      { id: 'gpt-4o', label: 'GPT-4o (Multimodal)', inputPer1M: 2.5, outputPer1M: 10 },
-      { id: 'o4-mini', label: 'o4-mini (Reasoning)', inputPer1M: 1.1, outputPer1M: 4.4 },
-      { id: 'o3', label: 'o3 (Deep Reasoning)', inputPer1M: 2, outputPer1M: 8 },
-      { id: 'gpt-4.1-mini', label: 'GPT-4.1 Mini', inputPer1M: 0.4, outputPer1M: 1.6 },
+      { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', inputPer1M: 10, outputPer1M: 40 },
+      { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', inputPer1M: 2.5, outputPer1M: 10 },
+      { id: 'gpt-6-luna', label: 'GPT-6 Luna', inputPer1M: 0.5, outputPer1M: 2 },
+      { id: 'gpt-4.1', label: 'GPT-4.1', inputPer1M: 2, outputPer1M: 8 },
+      { id: 'gpt-4o', label: 'GPT-4o', inputPer1M: 2.5, outputPer1M: 10 },
     ],
   },
   {
@@ -753,9 +752,11 @@ export const PROVIDERS = [
     name: 'Google Gemini',
     keyPlaceholder: 'AIzaSy...',
     models: [
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Recommended)', inputPer1M: 1.25, outputPer1M: 10 },
+      { id: 'gemini-4-neon', label: 'Gemini 4 Neon', inputPer1M: 2.5, outputPer1M: 15 },
+      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', inputPer1M: 1.25, outputPer1M: 10 },
+      { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', inputPer1M: 1.5, outputPer1M: 12 },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', inputPer1M: 1.25, outputPer1M: 10 },
       { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', inputPer1M: 0.3, outputPer1M: 2.5 },
-      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', inputPer1M: 0.1, outputPer1M: 0.4 },
     ],
   },
   {

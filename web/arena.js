@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js';
+} from '/arena-data.js?v=27';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -1898,7 +1898,7 @@ const arenaState = {
   hydratedTasks: [...STARTER_TASKS],
   patients: [],
   provider: sessionStore.get('arena.provider', 'anthropic'),
-  model: sessionStore.get('arena.model', ''),
+  model: sessionStore.get('arena.model.v2', ''),
   customModel: sessionStore.get('arena.customModel', ''),
   panelView: 'chat', // 'chat' | 'terminal'
   baseUrl: sessionStore.get('arena.baseUrl', 'https://api.openai.com/v1'),
@@ -2622,14 +2622,13 @@ function bindProviderControls(container, platformKey, onRerender) {
   provSel?.addEventListener('change', () => {
     arenaState.provider = provSel.value;
     sessionStore.set('arena.provider', arenaState.provider);
-    const firstModel = activeModelList(arenaState.provider)[0]?.id || '';
-    arenaState.model = firstModel;
-    sessionStore.set('arena.model', firstModel);
+    arenaState.model = '';
+    sessionStore.set('arena.model.v2', '');
     onRerender();
   });
   modSel?.addEventListener('change', () => {
     arenaState.model = modSel.value;
-    sessionStore.set('arena.model', arenaState.model);
+    sessionStore.set('arena.model.v2', arenaState.model);
   });
   custMod?.addEventListener('input', () => {
     arenaState.customModel = custMod.value;
