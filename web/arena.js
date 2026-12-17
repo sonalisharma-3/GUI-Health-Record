@@ -1748,7 +1748,7 @@ function renderArenaHome() {
       </div>
     `;
   } else {
-    // About view — focused strictly on real-world accountability, democratized evaluations, and post-deployment surveillance
+    // About view — measured academic framing: multimodal, multidirectional, multi-party clinical evaluation & post-deployment surveillance
     mainBodyHtml = `
       <div class="ar-lb-card" style="max-width:860px;margin:12px auto 0">
         <div class="ar-term-bar">
@@ -1758,15 +1758,15 @@ function renderArenaHome() {
           </span>
         </div>
         <div class="ar-lb-body">
-          <h2 class="ar-hero-title" style="font-size:24px;margin-bottom:12px"><span class="ar-hero-prompt">&gt;</span>About Healthcare Arena</h2>
-          <p style="color:#334155;font-size:14.5px;line-height:1.7;margin:0 0 14px">
-            New AI benchmarks are released every day, yet healthcare still lacks standardized evaluation under real-world clinical conditions and transparent accountability. We created <b>Healthcare Arena</b> to bridge that gap — providing an open, live clinical environment where models and harnesses are tested under realistic hospital workflows rather than static exam questions.
+          <h2 class="ar-hero-title" style="font-size:24px;margin-bottom:14px"><span class="ar-hero-prompt">&gt;</span>About Healthcare Arena</h2>
+          <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 14px">
+            Clinical medicine is inherently <b>multimodal</b> (spanning longitudinal structured EHR data, diagnostic radiology, whole-slide digital pathology, physiological waveforms, and narrative documentation), <b>multidirectional</b> (requiring iterative retrieval, reasoning, order entry, and read-back verification across stateful records), and <b>multi-party</b> (coordinating across physicians, nurses, pharmacists, laboratory technologists, coders, payers, and patients). Although new medical AI benchmarks appear frequently, static, single-turn evaluations overlook these interdependent clinical realities and offer limited standardization or accountability under real-world operating conditions.
           </p>
-          <p style="color:#334155;font-size:14.5px;line-height:1.7;margin:0 0 14px">
-            By letting anyone enter their own API key, choose their model and harness, and try clinical tasks directly inside <b>GUI Health Record</b> and <b>Agent Health Record</b>, Healthcare Arena <b>democratizes clinical AI evaluation</b> — putting hands-on testing directly into the hands of clinicians, researchers, and health systems.
+          <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 14px">
+            <b>Healthcare Arena</b> addresses this gap by exposing two open, stateful hospital platforms—<b>GUI Health Record</b> and <b>Agent Health Record</b>—over identical synthetic patient cohorts and clinical imaging. By allowing clinicians, researchers, and health systems to supply their own API keys, configure models and agent harnesses, and test benchmark or custom workflows directly inside isolated sandboxes, the platform aims to <b>democratize clinical AI evaluation</b> and make empirical performance inspectable rather than opaque.
           </p>
-          <p style="color:#334155;font-size:14.5px;line-height:1.7;margin:0 0 20px">
-            Every live run also includes a built-in <b>safety flagging</b> feature that allows users to flag tasks and model outputs that are unsafe, inaccurate, or clinically harmful. Capturing these community-identified failure modes enables something critically important for healthcare AI: <b>real-time post-deployment surveillance and continuous safety monitoring</b>.
+          <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 22px">
+            Because clinical failure modes often emerge only during interactive use, every run includes a built-in <b>safety flagging</b> mechanism enabling users to report outputs or tasks that are inaccurate, unsafe, or potentially harmful. Systematically capturing these community-identified failure cases establishes an empirical foundation for <b>real-time post-deployment surveillance and ongoing clinical safety monitoring</b>.
           </p>
           <div class="ar-pill-row">
             <button type="button" class="ar-mode-pill gui" data-launch-platform="ghr">GUI Health Record</button>
@@ -1792,9 +1792,9 @@ function renderArenaHome() {
         </div>
         <div class="ar-oss-box">
           <b>Open Source on GitHub</b>
-          <span>Both platforms are open source — clone the code to run, customize, or self-host your own clinical evaluations.</span>
+          <span>Both platforms are open source — clone the repositories to run, customize, or self-host your own clinical evaluations.</span>
           <a class="ar-oss-link" href="https://github.com/sonalisharma-3/GUI-Health-Record" target="_blank" rel="noopener"><span>GUI Health Record</span><span>↗</span></a>
-          <a class="ar-oss-link" href="https://github.com/sonalisharma-3/agent-health-record-v2-dec16" target="_blank" rel="noopener"><span>Agent Health Record</span><span>↗</span></a>
+          <a class="ar-oss-link" href="https://github.com/sonalisharma-3/Agent-Health-Record" target="_blank" rel="noopener"><span>Agent Health Record</span><span>↗</span></a>
         </div>
       </aside>
       <main class="ar-main">
@@ -1863,7 +1863,7 @@ function showArenaSignInModal(authMode, targetPlatform, resolve) {
     { id: 'labtech', label: 'Lab Technologist' },
     { id: 'coder', label: 'Coder' },
   ];
-  const platTitle = targetPlatform === 'ahr' ? 'Agent Health Record v2 (78 MCP Tools)' : 'GUI Health Record (Hospital Desktop)';
+  const platTitle = targetPlatform === 'ahr' ? 'Agent Health Record' : 'GUI Health Record';
   modal.hidden = false;
   modal.innerHTML = `
     <div class="ar-modal-card">
@@ -2210,8 +2210,8 @@ async function renderAhrWorkspace() {
 
   root.innerHTML = `
     <header class="ahr-topbar">
-      <button type="button" class="ahr-pill" id="ahr-back-arena">← Arena Leaderboards</button>
-      <span style="font-weight:700;color:#f8fafc;font-size:14px">⚡ Agent Health Record v2</span>
+      <button type="button" class="ahr-pill" id="ahr-back-arena">← Healthcare Arena</button>
+      <span style="font-weight:700;color:#f8fafc;font-size:14px">⚡ Agent Health Record</span>
       <span style="font-size:11.5px;color:#93c5fd;background:#172554;padding:2px 8px;border-radius:999px;border:1px solid #1e40af">${liveMcpToolsCache.length || 78} Live MCP Tools</span>
       <span class="ahr-pill branch" title="Isolated copy-on-write sandbox branch">🌿 ${esc(arenaState.branch || 'sandbox')}</span>
       <button type="button" class="ahr-pill" id="ahr-reset-sandbox">↺ Reset Sandbox</button>
