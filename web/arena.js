@@ -1573,7 +1573,7 @@ function buildParetoSvg() {
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
       ${yTicks.map((y) => `<line x1="${padL}" y1="${yOf(y)}" x2="${W - padR}" y2="${yOf(y)}" stroke="#f1f5f9"/><text x="${padL - 8}" y="${yOf(y) + 4}" text-anchor="end" font-size="11" fill="#94a3b8">${y}%</text>`).join('')}
       ${xTicks.map((x) => `<line x1="${xOf(x)}" y1="${padT}" x2="${xOf(x)}" y2="${H - padB}" stroke="#f1f5f9"/><text x="${xOf(x)}" y="${H - 14}" text-anchor="middle" font-size="11" fill="#94a3b8">${fmtDuration(x)}</text>`).join('')}
-      <text x="${(padL + W - padR) / 2}" y="${H - 1}" text-anchor="middle" font-size="11.5" fill="#64748b" font-weight="600">Average Wall-Clock Time per Clinical Task (log scale — left is faster)</text>
+      <text x="${(padL + W - padR) / 2}" y="${H - 1}" text-anchor="middle" font-size="11.5" fill="#64748b" font-weight="600">Average Wall-Clock Time per Clinical Task (log scale: left is faster)</text>
       ${lines.join('')}
       ${ptsGhr}
       ${ptsAhr}
@@ -1680,18 +1680,18 @@ function renderArenaHome() {
         const gVal = useComp ? m.ghrComp : m.ghrPass;
         const aVal = useComp ? m.ahrComp : m.ahrPass;
         const hasG = m.ghrN > 0 && gVal != null;
-        const diff = hasG && aVal != null ? `${aVal - gVal >= 0 ? '+' : ''}${(aVal - gVal).toFixed(1)} pp` : '—';
-        const spd = hasG && m.ghrSec && m.ahrSec ? `${(m.ghrSec / m.ahrSec).toFixed(1)}×` : '—';
+        const diff = hasG && aVal != null ? `${aVal - gVal >= 0 ? '+' : ''}${(aVal - gVal).toFixed(1)} pp` : '-';
+        const spd = hasG && m.ghrSec && m.ahrSec ? `${(m.ghrSec / m.ahrSec).toFixed(1)}×` : '-';
         return `
           <tr>
             <td><span class="ar-rank ${idx < 3 ? `r${idx + 1}` : ''}">${idx + 1}</span></td>
             <td style="text-align:left"><div class="ar-model-cell">${providerLogoSvg(m.provider, 16)} <span class="ar-model-name">${esc(m.name)}</span></div></td>
             <td style="color:#6e6e73;font-size:12px">${m.ahrN} / ${m.ghrN}</td>
-            <td>${hasG ? `${gVal.toFixed(1)}%` : '—'}</td>
-            <td class="ar-score-strong" style="color:#2563eb">${aVal != null ? `${aVal.toFixed(1)}%` : '—'}</td>
+            <td>${hasG ? `${gVal.toFixed(1)}%` : '-'}</td>
+            <td class="ar-score-strong" style="color:#2563eb">${aVal != null ? `${aVal.toFixed(1)}%` : '-'}</td>
             <td style="color:#15803d;font-weight:700">${diff}</td>
-            <td>${hasG ? fmtDuration(m.ghrSec) : '—'}</td>
-            <td>${m.ahrSec ? fmtDuration(m.ahrSec) : '—'}</td>
+            <td>${hasG ? fmtDuration(m.ghrSec) : '-'}</td>
+            <td>${m.ahrSec ? fmtDuration(m.ahrSec) : '-'}</td>
             <td style="color:#2563eb;font-weight:700">${spd}</td>
           </tr>
         `;
@@ -1717,20 +1717,20 @@ function renderArenaHome() {
         <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
           <div>
             <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#3b66c4;font-weight:700;text-transform:uppercase">#1 on Agent Health Record · ${esc(suite.label)}</div>
-            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topAhr?.name || '—')}</div>
+            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topAhr?.name || '-')}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:#2563eb">${topAhr ? `${topAhr._val.toFixed(1)}%` : '—'}</div>
+            <div style="font-size:22px;font-weight:800;color:#2563eb">${topAhr ? `${topAhr._val.toFixed(1)}%` : '-'}</div>
             <div style="font-size:11.5px;color:#6e6e73">${topAhr ? `${metricLabel} · ${fmtDuration(topAhr.avg_sec)} avg` : ''}</div>
           </div>
         </div>
         <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
           <div>
             <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#7e3af2;font-weight:700;text-transform:uppercase">#1 on GUI Health Record · ${esc(suite.label)}</div>
-            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topGhr?.name || '—')}</div>
+            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topGhr?.name || '-')}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:#7e3af2">${topGhr ? `${topGhr._val.toFixed(1)}%` : '—'}</div>
+            <div style="font-size:22px;font-weight:800;color:#7e3af2">${topGhr ? `${topGhr._val.toFixed(1)}%` : '-'}</div>
             <div style="font-size:11.5px;color:#6e6e73">${topGhr ? `${metricLabel} · ${fmtDuration(topGhr.avg_sec)} avg` : ''}</div>
           </div>
         </div>
@@ -1815,7 +1815,7 @@ function renderArenaHome() {
       </div>
     `;
   } else {
-    // About view — measured academic framing: multimodal, multidirectional, multi-party clinical evaluation & post-deployment surveillance
+    // About view: measured academic framing: multimodal, multidirectional, multi-party clinical evaluation & post-deployment surveillance
     mainBodyHtml = `
       <div class="ar-lb-card" style="max-width:860px;margin:12px auto 0">
         <div class="ar-term-bar">
@@ -1830,7 +1830,7 @@ function renderArenaHome() {
             Clinical medicine is inherently <b>multimodal</b> (spanning longitudinal structured EHR data, diagnostic radiology, whole-slide digital pathology, physiological waveforms, and narrative documentation), <b>multidirectional</b> (requiring iterative retrieval, reasoning, order entry, and read-back verification across stateful records), and <b>multi-party</b> (coordinating across physicians, nurses, pharmacists, laboratory technologists, coders, payers, and patients). Although new medical AI benchmarks appear frequently, static, single-turn evaluations overlook these interdependent clinical realities and offer limited standardization or accountability under real-world operating conditions.
           </p>
           <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 14px">
-            <b>Healthcare Arena</b> addresses this gap by exposing two open, stateful hospital platforms—<b>GUI Health Record</b> and <b>Agent Health Record</b>—over identical synthetic patient cohorts and clinical imaging. By allowing clinicians, researchers, and health systems to supply their own API keys, configure models and agent harnesses, and test benchmark or custom workflows directly inside isolated sandboxes, the platform aims to <b>democratize clinical AI evaluation</b> and make empirical performance inspectable rather than opaque.
+            <b>Healthcare Arena</b> addresses this gap by exposing two open, stateful hospital platforms (<b>GUI Health Record</b> and <b>Agent Health Record</b>) over identical synthetic patient cohorts and clinical imaging. By allowing clinicians, researchers, and health systems to supply their own API keys, configure models and agent harnesses, and test benchmark or custom workflows directly inside isolated sandboxes, the platform aims to <b>democratize clinical AI evaluation</b> and make empirical performance inspectable rather than opaque.
           </p>
           <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 18px">
             Because clinical failure modes often emerge only during interactive use, every run includes a built-in <b>safety flagging</b> mechanism enabling users to report outputs or tasks that are inaccurate, unsafe, or potentially harmful. Systematically capturing these community-identified failure cases establishes an empirical foundation for <b>real-time post-deployment surveillance and ongoing clinical safety monitoring</b>.
@@ -1873,7 +1873,7 @@ function renderArenaHome() {
         </div>
         <div class="ar-oss-box">
           <b>Open Source on GitHub</b>
-          <span>Both platforms are open source — clone the repositories to run, customize, or self-host your own clinical evaluations.</span>
+          <span>Both platforms are open source: clone the repositories to run, customize, or self-host your own clinical evaluations.</span>
           <a class="ar-oss-link" href="https://github.com/sonalisharma-3/GUI-Health-Record" target="_blank" rel="noopener"><span>GUI Health Record</span><span>↗</span></a>
           <a class="ar-oss-link" href="https://github.com/sonalisharma-3/Agent-Health-Record" target="_blank" rel="noopener"><span>Agent Health Record</span><span>↗</span></a>
         </div>
@@ -2384,7 +2384,7 @@ async function renderAhrWorkspace() {
         <div class="ahr-metrics-bar" id="ahr-metrics-bar">
           <span>MCP Endpoint: <code>/agent-native/mcp?branch=${esc(arenaState.branch)}</code></span>
           <span>Patients loaded: <b>${arenaState.patients.length || 'Live DB'}</b></span>
-          <span>Ready — paste your API key to run an autonomous model, or click any MCP tool on the left to execute it directly.</span>
+          <span>Ready: paste your API key to run an autonomous model, or click any MCP tool on the left to execute it directly.</span>
         </div>
 
         <div class="ahr-stream" id="ahr-stream"></div>
@@ -2608,7 +2608,7 @@ function renderGhrDrawer() {
         <div style="font-size:10.5px;color:#93c5fd">Sandbox: <code>${esc(arenaState.branch || 'main')}</code></div>
       </div>
       <div style="display:flex;gap:5px">
-        <button type="button" class="ahr-pill" id="ghr-dr-compact" title="Compact view">${dr.classList.contains('compact') ? '⤢' : '—'}</button>
+        <button type="button" class="ahr-pill" id="ghr-dr-compact" title="Compact view">${dr.classList.contains('compact') ? '⤢' : '-'}</button>
         <button type="button" class="ahr-pill" id="ghr-dr-close" title="Hide drawer">✕</button>
       </div>
     </div>
@@ -2679,7 +2679,7 @@ function renderGhrDrawer() {
   dr.querySelector('#ghr-dr-compact')?.addEventListener('click', () => {
     dr.classList.toggle('compact');
     document.body.classList.toggle('ghr-drawer-open', !dr.hidden && !dr.classList.contains('compact'));
-    dr.querySelector('#ghr-dr-compact').textContent = dr.classList.contains('compact') ? '⤢' : '—';
+    dr.querySelector('#ghr-dr-compact').textContent = dr.classList.contains('compact') ? '⤢' : '-';
   });
 
   const runBtn = dr.querySelector('#ghr-run-btn');

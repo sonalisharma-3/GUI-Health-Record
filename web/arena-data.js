@@ -772,7 +772,7 @@ export function arenaLogoSvg(size = 22) {
 }
 
 export function fmtDuration(sec) {
-  if (!sec && sec !== 0) return '—';
+  if (!sec && sec !== 0) return '-';
   if (sec < 90) return `${Math.round(sec)}s`;
   return `${(sec / 60).toFixed(1)} min`;
 }

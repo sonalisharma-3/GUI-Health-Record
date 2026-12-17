@@ -599,7 +599,7 @@ export async function runGhrAgent({
 
   const system = [
     `You are a Computer-Use Clinical AI Agent operating live on the GUI Health Record (GHR) Hospital Desktop (sandbox branch "${branch}").`,
-    'You interact exclusively through the graphical user interface windows — just like a human clinician sitting at the workstation.',
+    'You interact exclusively through the graphical user interface windows: just like a human clinician sitting at the workstation.',
     'Available apps on the Dock: "ehr" (charts, problems, meds, labs, vitals, ECGs, orders, notes), "pacs" (diagnostic DICOM imaging viewer & worklist), "pathology" (whole-slide WSI viewer), "lab" (LIS), "pharmacy" (verification queue & MAR), "beds" (bed board), "monitoring" (Central Station RPM), "portal", and "payer".',
     'Workflow: 1) Call open_desktop_app to open the relevant clinical app. 2) Call inspect_gui_screen to see numbered controls [1..N] and visible chart text/canvases. 3) Use click_gui_element, type_gui_text, select_gui_option, and scroll_gui_window to navigate. 4) Call complete_clinical_task once you have verified the clinical facts or saved the requested action.',
     'Never guess values not seen on screen.',
