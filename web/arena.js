@@ -443,6 +443,61 @@ const ARENA_CSS = `
   color: #85B5FF;
   font-weight: 800;
 }
+.ar-stack-wrap {
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px dashed #e2e8f0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.ar-stack-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 11px;
+  color: #64748b;
+  letter-spacing: 0.03em;
+}
+.ar-stack-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.ar-stack-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+  background: #f6f8fb;
+  border: 1px solid #dce4f2;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.ar-domain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 9px;
+  margin: 0 0 20px;
+}
+.ar-domain-item {
+  background: #f8fafd;
+  border: 1px solid #dce4f2;
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+.ar-domain-item b {
+  display: block;
+  font-size: 12.5px;
+  color: #1d1d1f;
+  margin-bottom: 2px;
+}
+.ar-domain-item span {
+  font-size: 11.5px;
+  color: #52525b;
+  line-height: 1.4;
+}
+
 .ar-cat-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1556,6 +1611,22 @@ function renderArenaHome() {
                 <span class="caret">&gt;</span> Agent Health Record
               </button>
             </div>
+            <div class="ar-stack-wrap">
+              <div class="ar-stack-label">benchmark end-to-end across the full hospital stack</div>
+              <div class="ar-stack-chips">
+                <span class="ar-stack-chip">EHR</span>
+                <span class="ar-stack-chip">Radiology PACS</span>
+                <span class="ar-stack-chip">Digital Pathology (WSI)</span>
+                <span class="ar-stack-chip">Pharmacy</span>
+                <span class="ar-stack-chip">Lab (LIS)</span>
+                <span class="ar-stack-chip">12-Lead ECG</span>
+                <span class="ar-stack-chip">Bed Management</span>
+                <span class="ar-stack-chip">Remote Monitoring</span>
+                <span class="ar-stack-chip">Coding &amp; Billing</span>
+                <span class="ar-stack-chip">Insurance &amp; Payer</span>
+                <span class="ar-stack-chip">Patient Portal</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1761,9 +1832,23 @@ function renderArenaHome() {
           <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 14px">
             <b>Healthcare Arena</b> addresses this gap by exposing two open, stateful hospital platforms—<b>GUI Health Record</b> and <b>Agent Health Record</b>—over identical synthetic patient cohorts and clinical imaging. By allowing clinicians, researchers, and health systems to supply their own API keys, configure models and agent harnesses, and test benchmark or custom workflows directly inside isolated sandboxes, the platform aims to <b>democratize clinical AI evaluation</b> and make empirical performance inspectable rather than opaque.
           </p>
-          <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 22px">
+          <p style="color:#334155;font-size:14.5px;line-height:1.72;margin:0 0 18px">
             Because clinical failure modes often emerge only during interactive use, every run includes a built-in <b>safety flagging</b> mechanism enabling users to report outputs or tasks that are inaccurate, unsafe, or potentially harmful. Systematically capturing these community-identified failure cases establishes an empirical foundation for <b>real-time post-deployment surveillance and ongoing clinical safety monitoring</b>.
           </p>
+          <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;color:#475467;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">Hospital Systems You Can Benchmark Live</div>
+          <div class="ar-domain-grid">
+            <div class="ar-domain-item"><b>EHR</b><span>Longitudinal charts, problems, meds, labs, vitals, orders &amp; notes</span></div>
+            <div class="ar-domain-item"><b>Radiology PACS</b><span>2D/3D DICOM viewing, MPR, measurements &amp; reporting</span></div>
+            <div class="ar-domain-item"><b>Digital Pathology (WSI)</b><span>Gigapixel whole-slide tile review, ROI quantification &amp; sign-out</span></div>
+            <div class="ar-domain-item"><b>Pharmacy &amp; MAR</b><span>Order verification, allergy/renal checks &amp; dispensing</span></div>
+            <div class="ar-domain-item"><b>Laboratory (LIS)</b><span>Specimen accessioning, delta checks &amp; critical-value triage</span></div>
+            <div class="ar-domain-item"><b>12-Lead ECG</b><span>Waveform inspection, intervals &amp; rhythm interpretation</span></div>
+            <div class="ar-domain-item"><b>Bed Management</b><span>Unit census, admissions, transfers, discharges &amp; isolation</span></div>
+            <div class="ar-domain-item"><b>Remote Monitoring</b><span>Central Station RPM devices, readings &amp; escalation alerts</span></div>
+            <div class="ar-domain-item"><b>Coding &amp; Billing</b><span>ICD-10-CM / CPT workbenches, CMS-HCC &amp; claims auditing</span></div>
+            <div class="ar-domain-item"><b>Insurance &amp; Payer</b><span>Eligibility, prior authorization review, utilization &amp; appeals</span></div>
+            <div class="ar-domain-item"><b>Patient Portal</b><span>Released results, messaging, refill requests &amp; scheduling</span></div>
+          </div>
           <div class="ar-pill-row">
             <button type="button" class="ar-mode-pill gui" data-launch-platform="ghr">GUI Health Record</button>
             <button type="button" class="ar-mode-pill ahr" data-launch-platform="ahr"><span class="caret">&gt;</span> Agent Health Record</button>
