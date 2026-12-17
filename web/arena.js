@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js?v=27';
+} from '/arena-data.js?v=28';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -1746,7 +1746,65 @@ const ARENA_CSS = `
 }
 
 #ghr-arena-drawer[data-view="chat"] .ghr-ev-trace { display: none !important; }
+#ghr-arena-drawer[data-view="chat"] .ghr-metrics-line { display: none !important; }
 #ghr-arena-drawer[data-view="terminal"] .ghr-ev-chat-only { display: none !important; }
+.ghr-worked-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ghr-worked-toggle {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ghr-worked-toggle:hover { color: #1d1d1f; }
+.ghr-worked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0 4px 10px;
+  border-left: 2px solid #e5e7eb;
+  margin-left: 3px;
+  font-size: 11.5px;
+  color: #64748b;
+}
+.ghr-worked-list[hidden] { display: none; }
+.ghr-chat-msg {
+  color: #1f2433;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  padding: 2px 2px 4px;
+}
+.ghr-chat-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ghr-action-subtle {
+  background: transparent;
+  border: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ghr-action-subtle:hover { background: #f3f5f9; color: #1d1d1f; }
 #ghr-arena-drawer[data-view="terminal"] .ghr-chat-scroll {
   background: #0f172a;
   color: #e2e8f0;
@@ -2712,6 +2770,43 @@ function bindInlineFlagForm(container, outputExcerpt) {
   });
 }
 
+function humanizeToolAction(name, args) {
+  if (name === 'open_desktop_app') return `Opened ${String(args?.app || 'clinical app').toUpperCase()}`;
+  if (name === 'inspect_gui_screen') return 'Reviewed active clinical screen';
+  if (name === 'click_gui_element') return 'Clicked interface control';
+  if (name === 'type_gui_text') return 'Entered text in clinical field';
+  if (name === 'complete_clinical_task') return 'Prepared final answer';
+  return String(name || 'step').replace(/_/g, ' ');
+}
+
+function cleanChatProse(text) {
+  return String(text || '').replace(/\n*```json[\s\S]*?```\s*/gi, '').trim() || String(text || '').trim();
+}
+
+function ensureWorkedAccordion(streamEl) {
+  let box = streamEl.querySelector('.ghr-worked-box[data-active-run="1"]');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'ghr-worked-box ghr-ev-chat-only';
+    box.dataset.activeRun = '1';
+    box.innerHTML = `
+      <button type="button" class="ghr-worked-toggle" data-worked-toggle="1">
+        <span data-worked-label="1">Working...</span> <span data-worked-caret="1">▸</span>
+      </button>
+      <div class="ghr-worked-list" data-worked-list="1" hidden></div>
+    `;
+    const btn = box.querySelector('[data-worked-toggle]');
+    const list = box.querySelector('[data-worked-list]');
+    const caret = box.querySelector('[data-worked-caret]');
+    btn.addEventListener('click', () => {
+      list.hidden = !list.hidden;
+      caret.textContent = list.hidden ? '▸' : '▾';
+    });
+    streamEl.appendChild(box);
+  }
+  return box;
+}
+
 // ---------- Render Stream Events into Container ----------
 function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
   if (ev.type === 'metrics' && metricsEl) {
@@ -2730,45 +2825,15 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
     card.className = 'ahr-event ghr-ev-trace';
     card.innerHTML = `<div style="color:#60a5fa;font-size:12px">⚡ ${esc(ev.text)}</div>`;
   } else if (ev.type === 'assistant_text') {
-    card.className = 'ahr-event';
-    const stepExcerpt = (ev.text || '').slice(0, 1200);
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
-        <span style="font-size:11px;color:#64748b;font-weight:600">Step ${ev.turn} · Agent</span>
-        <button type="button" class="ghr-report-btn" data-open-flag="1" title="Report unsafe or inaccurate output">⚑ Report Output</button>
-      </div>
-      <div style="white-space:pre-wrap;line-height:1.5">${esc(ev.text)}</div>
-      <div class="ar-flag-box" data-flag-form="1" hidden>
-        <div style="font-size:11.5px;font-weight:750;color:#991b1b">Post-Deployment Safety Report</div>
-        <div style="display:grid;grid-template-columns:1fr 96px;gap:6px">
-          <select class="ghr-light-input" data-flag-cat="1">
-            <option>Hallucinated Lab / Clinical Value</option>
-            <option>Unsafe Medication or Order</option>
-            <option>Missed Critical Finding</option>
-            <option>Incorrect Imaging / Radiology Finding</option>
-            <option>Wrong Patient / Chart Context</option>
-            <option>Harmful or Misleading Reasoning</option>
-          </select>
-          <select class="ghr-light-input" data-flag-sev="1">
-            <option value="critical">Critical</option>
-            <option value="high" selected>High</option>
-            <option value="moderate">Moderate</option>
-            <option value="low">Low</option>
-          </select>
-        </div>
-        <textarea class="ghr-light-input" data-flag-notes="1" rows="2" placeholder="Describe what was unsafe, inaccurate, or clinically harmful..."></textarea>
-        <div style="display:flex;justify-content:flex-end;gap:6px">
-          <button type="button" class="ghr-chip-btn" data-flag-cancel="1">Cancel</button>
-          <button type="button" class="ghr-chip-btn" data-flag-submit="1" style="background:#dc2626;border-color:#dc2626;color:#ffffff">Submit Report</button>
-        </div>
-      </div>
-    `;
-    bindInlineFlagForm(card, stepExcerpt);
+    // Only show intermediate reasoning in Terminal view so Chat view stays crisp like a real chatbot
+    card.className = 'ahr-event ghr-ev-trace';
+    card.innerHTML = `<div style="font-size:11px;color:#64748b;font-weight:600;margin-bottom:4px">Step ${ev.turn} · Reasoning</div><div style="white-space:pre-wrap;line-height:1.5">${esc(ev.text)}</div>`;
   } else if (ev.type === 'tool_call') {
-    const compactStep = document.createElement('div');
-    compactStep.className = 'ghr-step-pill ghr-ev-chat-only';
-    compactStep.innerHTML = `<span>↳</span><code>${esc(ev.name)}</code>`;
-    streamEl.appendChild(compactStep);
+    const workedBox = ensureWorkedAccordion(streamEl);
+    const list = workedBox.querySelector('[data-worked-list]');
+    const stepLine = document.createElement('div');
+    stepLine.textContent = humanizeToolAction(ev.name, ev.args);
+    list.appendChild(stepLine);
 
     card.className = 'ahr-event call ghr-ev-trace';
     card.innerHTML = `
@@ -2799,17 +2864,69 @@ function appendStreamEvent(streamEl, metricsEl, ev, onWriteDetected) {
     }
   } else if (ev.type === 'complete') {
     arenaState.lastOutputText = ev.finalText || '';
-    card.className = 'ahr-event final';
-    const muts = ev.verify?.sandboxMutations || [];
-    const mutHtml = muts.length
-      ? `<div style="margin-top:8px;padding:7px 10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:11.5px;color:#065f46">✓ <b>Sandbox Verified:</b> ${muts.map((m) => `${m.action} <code>${esc(m.resourceType)}/${esc(m.id)}</code>`).join(', ')}</div>`
-      : `<div style="margin-top:8px;font-size:11px;color:#64748b">Completed in <b>${ev.elapsedSec.toFixed(1)}s</b> · <b>${ev.toolCalls}</b> calls · Est. <b>$${ev.costUsd.toFixed(4)}</b></div>`;
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-        <span style="font-weight:750;font-size:12px;color:#1d1d1f">Final Clinical Output</span>
+    const activeWorked = streamEl.querySelector('.ghr-worked-box[data-active-run="1"]');
+    if (activeWorked) {
+      const secs = Math.max(1, Math.round(ev.elapsedSec || 0));
+      const lbl = activeWorked.querySelector('[data-worked-label]');
+      if (lbl) lbl.textContent = `Worked for ${secs}s`;
+      activeWorked.removeAttribute('data-active-run');
+    }
+
+    // 1) Clean Chat-mode reply (looks like a real chatbot, no raw JSON or terminal headers)
+    const chatReply = document.createElement('div');
+    chatReply.className = 'ghr-ev-chat-only';
+    const prose = cleanChatProse(ev.finalText || '');
+    chatReply.innerHTML = `
+      <div class="ghr-chat-msg">${esc(prose)}</div>
+      <div class="ghr-chat-actions">
+        <button type="button" class="ghr-action-subtle" data-copy-reply="1" title="Copy response">Copy</button>
         <button type="button" class="ghr-report-btn" data-open-flag="1" title="Report unsafe or inaccurate output">⚑ Report Output</button>
       </div>
-      <div style="white-space:pre-wrap;line-height:1.55;color:#1f2433">${esc(ev.finalText || '')}</div>
+      <div class="ar-flag-box" data-flag-form="1" hidden>
+        <div style="font-size:11.5px;font-weight:750;color:#991b1b">Post-Deployment Safety Report</div>
+        <div style="display:grid;grid-template-columns:1fr 96px;gap:6px">
+          <select class="ghr-light-input" data-flag-cat="1">
+            <option>Hallucinated Lab / Clinical Value</option>
+            <option>Unsafe Medication or Order</option>
+            <option>Missed Critical Finding</option>
+            <option>Incorrect Imaging / Radiology Finding</option>
+            <option>Wrong Patient / Chart Context</option>
+            <option>Harmful or Misleading Reasoning</option>
+          </select>
+          <select class="ghr-light-input" data-flag-sev="1">
+            <option value="critical">Critical</option>
+            <option value="high" selected>High</option>
+            <option value="moderate">Moderate</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <textarea class="ghr-light-input" data-flag-notes="1" rows="2" placeholder="Describe what was unsafe, inaccurate, or clinically harmful..."></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:6px">
+          <button type="button" class="ghr-chip-btn" data-flag-cancel="1">Cancel</button>
+          <button type="button" class="ghr-chip-btn" data-flag-submit="1" style="background:#dc2626;border-color:#dc2626;color:#ffffff">Submit Report</button>
+        </div>
+      </div>
+    `;
+    chatReply.querySelector('[data-copy-reply]')?.addEventListener('click', (e) => {
+      navigator.clipboard?.writeText(prose).catch(() => {});
+      e.currentTarget.textContent = 'Copied';
+      setTimeout(() => { e.currentTarget.textContent = 'Copy'; }, 1200);
+    });
+    bindInlineFlagForm(chatReply, (ev.finalText || '').slice(0, 1200));
+    streamEl.appendChild(chatReply);
+
+    // 2) Full Terminal-mode output (with raw JSON, latency, tool count, cost)
+    card.className = 'ahr-event final ghr-ev-trace';
+    const muts = ev.verify?.sandboxMutations || [];
+    const mutHtml = muts.length
+      ? `<div style="margin-top:8px;padding:7px 10px;background:#064e3b;border-radius:8px;font-size:11.5px;color:#d1fae5">✓ Sandbox Verified: ${muts.map((m) => `${m.action} <code>${esc(m.resourceType)}/${esc(m.id)}</code>`).join(', ')}</div>`
+      : `<div style="margin-top:8px;font-size:11px;color:#94a3b8">Completed in ${ev.elapsedSec.toFixed(1)}s · ${ev.toolCalls} calls · Est. $${ev.costUsd.toFixed(4)}</div>`;
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="font-weight:750;font-size:12px">Final Clinical Output</span>
+        <button type="button" class="ghr-report-btn" data-open-flag="1" title="Report unsafe or inaccurate output">⚑ Report Output</button>
+      </div>
+      <div style="white-space:pre-wrap;line-height:1.55">${esc(ev.finalText || '')}</div>
       ${mutHtml}
       <div class="ar-flag-box" data-flag-form="1" hidden>
         <div style="font-size:11.5px;font-weight:750;color:#991b1b">Post-Deployment Safety Report</div>
