@@ -1422,28 +1422,6 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
     `;
   }).join('');
 
-  const rowsHtml = mapped.map((r, idx) => {
-    const rank = idx + 1;
-    const rankCls = rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : '';
-    const costStr = r.cost_usd != null ? `$${r.cost_usd.toFixed(2)}${r.cost_measured ? '' : '*'}` : '—';
-    return `
-      <tr>
-        <td>
-          <div class="ar-model-cell">
-            <span class="ar-rank ${rankCls}">${rank}</span>
-            ${providerLogoSvg(r.provider, 16)}
-            <span class="ar-model-name">${esc(r.name)}</span>
-            ${r.badge && categoryId === 'OVERALL' ? `<span class="ar-model-tag">${esc(r.badge)}</span>` : ''}
-          </div>
-        </td>
-        <td class="ar-score-strong">${r.displayScore.toFixed(1)}%</td>
-        <td title="${r.avg_calls} avg ${platformKey === 'ahr' ? 'MCP tool calls' : 'GUI actions'}/task">${costStr}</td>
-        <td>${r.avg_calls.toFixed(1)}</td>
-        <td>${fmtDuration(r.avg_sec)}</td>
-      </tr>
-    `;
-  }).join('');
-
   return `
     <section class="ar-lb-card ${platformKey === 'ghr' ? 'ghr-card' : 'ahr-card'}" data-testid="leaderboard-${platformKey}-${categoryId.toLowerCase()}">
       <div class="ar-term-bar">
