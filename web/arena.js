@@ -1373,72 +1373,362 @@ const ARENA_CSS = `
   background: #ffffff;
 }
 
-/* ========== Live GHR Desktop Arena Menubar & Floating Agent Drawer ========== */
-@media (min-width: 960px) {
-  body.ghr-drawer-open #windows .win.max {
-    width: calc(100vw - 404px) !important;
-    right: 404px !important;
+/* ========== Live GHR Desktop: OpenAI-Style White Left Side Panel ========== */
+@media (min-width: 900px) {
+  body.ghr-drawer-open #desktop {
+    left: 368px !important;
+    width: calc(100vw - 368px) !important;
+  }
+  body.ghr-drawer-open #wallpaper {
+    left: 368px !important;
+    width: calc(100vw - 368px) !important;
   }
 }
 #ghr-arena-drawer {
   position: fixed;
-  top: 2.35rem;
-  right: 0.5rem;
-  bottom: 0.65rem;
-  width: 390px;
-  max-width: calc(100vw - 1.3rem);
-  z-index: 350;
-  background: rgba(15, 23, 42, 0.94);
-  backdrop-filter: blur(16px);
-  color: #f1f5f9;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 14px;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 368px;
+  max-width: 100vw;
+  z-index: 420;
+  background: #ffffff;
+  color: #1f2433;
+  border-right: 1px solid #e5e7eb;
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
-  font-size: 12.5px;
-}
-#ghr-arena-drawer.compact {
-  bottom: auto;
-  height: 230px;
-  width: 340px;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
 }
 .ghr-dr-head {
-  padding: 9px 12px;
-  background: rgba(9, 13, 22, 0.85);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  height: 46px;
+  padding: 0 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f2f6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
-.ghr-dr-body {
+.ghr-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ghr-icon-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475467;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ghr-icon-btn:hover { background: #f3f5f9; color: #1d1d1f; }
+.ghr-seg {
+  display: inline-flex;
+  background: #f3f5f9;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.ghr-seg button {
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ghr-seg button.active {
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.ghr-chat-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: 16px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #ffffff;
+}
+.ghr-user-bubble {
+  align-self: flex-end;
+  max-width: 90%;
+  background: #eaf2ff;
+  color: #1e293b;
+  border-radius: 14px;
+  padding: 10px 13px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.ghr-empty-state {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 4px;
+}
+.ghr-empty-title {
+  font-size: 15px;
+  font-weight: 750;
+  color: #1d1d1f;
+  letter-spacing: -0.01em;
+}
+.ghr-empty-sub {
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.5;
+}
+.ghr-quick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.ghr-quick-btn {
+  text-align: left;
+  background: #f8fafd;
+  border: 1px solid #e4eaf3;
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: #1f2433;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ghr-quick-btn:hover { background: #eef5ff; border-color: #bcd4ff; }
+.ghr-quick-btn span {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+  margin-top: 2px;
+}
+.ghr-metrics-line {
+  padding: 0 14px 6px;
+  font-size: 11px;
+  color: #64748b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ghr-metrics-line:empty { display: none; }
+.ghr-composer-wrap {
+  padding: 8px 12px 12px;
+  background: #ffffff;
+  border-top: 1px solid #f2f4f8;
+  position: relative;
+  flex-shrink: 0;
+}
+.ghr-settings-pop {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  padding: 12px;
+  margin-bottom: 8px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-#menubar .arena-bar-btn {
-  background: #2563eb;
-  color: #ffffff;
-  font-weight: 600;
-  font-size: 0.85rem;
-  padding: 0 0.65rem;
-  height: 1.55rem;
-  border-radius: 999px;
+.ghr-settings-pop[hidden] { display: none; }
+.ghr-light-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: block;
+  margin-bottom: 3px;
+}
+.ghr-light-input {
+  width: 100%;
+  background: #f8fafc;
+  border: 1px solid #dbe3ee;
+  color: #1d1d1f;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  outline: none;
+}
+.ghr-light-input:focus { border-color: #6ea4ff; background: #ffffff; }
+.ghr-composer-box {
+  background: #ffffff;
+  border: 1px solid #dce2ec;
+  border-radius: 16px;
+  padding: 10px 10px 8px 12px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ghr-composer-box:focus-within {
+  border-color: #85B5FF;
+  box-shadow: 0 2px 14px rgba(110, 164, 255, 0.14);
+}
+.ghr-composer-ta {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: #1d1d1f;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  min-height: 44px;
+  max-height: 140px;
+}
+.ghr-composer-ta::placeholder { color: #94a3b8; }
+.ghr-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ghr-composer-left {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
 }
-#menubar .arena-bar-btn.ghost {
-  background: rgba(255,255,255,0.13);
-  color: #e2e8f0;
+.ghr-chip-btn {
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
 }
-#menubar .arena-bar-btn:hover { filter: brightness(1.1); }
+.ghr-chip-btn:hover { background: #eef4ff; border-color: #bfd6ff; color: #1d1d1f; }
+.ghr-chip-btn.warn { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
+.ghr-inline-model {
+  border: none;
+  background: transparent;
+  color: #475467;
+  font-size: 11.5px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  max-width: 145px;
+  text-overflow: ellipsis;
+}
+.ghr-send-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+.ghr-send-btn:hover { background: #1d4ed8; }
+.ghr-send-btn.stop { background: #dc2626; font-size: 12px; }
+
+/* Light-mode stream events inside the white side panel */
+#ghr-arena-drawer .ahr-event {
+  background: #f8fafc;
+  border: 1px solid #e6ebf2;
+  color: #1f2433;
+  border-radius: 12px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+}
+#ghr-arena-drawer .ahr-event.call {
+  background: #f5f9ff;
+  border-color: #dbeafe;
+}
+#ghr-arena-drawer .ahr-event.result {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+#ghr-arena-drawer .ahr-event.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+#ghr-arena-drawer .ahr-event.final {
+  background: #ffffff;
+  border: 1px solid #d5e5ff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+#ghr-arena-drawer .ahr-event pre {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 11px;
+}
+#ghr-arena-drawer .ahr-event code { color: #2563eb; }
+#ghr-arena-drawer .ar-flag-box {
+  background: #fff5f5;
+  border-color: #fca5a5;
+  color: #1f2433;
+}
+#ghr-arena-drawer .ar-flag-box .ahr-dark-input {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #1f2433;
+}
+
+#ghr-panel-reopen {
+  position: fixed;
+  left: 12px;
+  bottom: 14px;
+  z-index: 410;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #d5deec;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  color: #1d1d1f;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#ghr-panel-reopen[hidden] { display: none; }
+#ghr-panel-reopen:hover { border-color: #85B5FF; background: #ffffff; }
 
 /* Live AI Cursor & Set-of-Marks Overlay */
 #arena-ai-cursor {
@@ -2202,6 +2492,9 @@ export async function enterPlatform(platformKey) {
 
   if (platformKey === 'ahr') {
     document.getElementById('ghr-arena-drawer').hidden = true;
+    const reopen = document.getElementById('ghr-panel-reopen');
+    if (reopen) reopen.hidden = true;
+    document.body.classList.remove('ghr-drawer-open');
     document.getElementById('desktop').hidden = true;
     document.getElementById('lock').hidden = true;
     clearGhrOverlays();
@@ -2214,6 +2507,8 @@ export async function enterPlatform(platformKey) {
     ensureGhrMenubarControls();
     const dr = document.getElementById('ghr-arena-drawer');
     dr.hidden = false;
+    const reopen = document.getElementById('ghr-panel-reopen');
+    if (reopen) reopen.hidden = true;
     document.body.classList.add('ghr-drawer-open');
     renderGhrDrawer();
   }
@@ -2229,6 +2524,8 @@ export function returnToArenaHome() {
   history.replaceState(null, '', url.searchParams.toString() ? `${url.pathname}?${url.searchParams.toString()}` : url.pathname);
   document.getElementById('ahr-workspace').hidden = true;
   document.getElementById('ghr-arena-drawer').hidden = true;
+  const reopen = document.getElementById('ghr-panel-reopen');
+  if (reopen) reopen.hidden = true;
   document.getElementById('arena-home').hidden = false;
   renderArenaHome();
 }
@@ -2726,149 +3023,207 @@ async function renderAhrWorkspace() {
   });
 }
 
-// ---------- 3. Render Embedded Live GHR Desktop Arena Controls & Drawer ----------
+// ---------- 3. Embedded Live GHR Desktop: Clean White OpenAI-Style Side Panel ----------
 function ensureGhrMenubarControls() {
-  const menubar = document.getElementById('menubar');
-  if (!menubar || menubar.querySelector('#ghr-menubar-arena')) return;
-  const right = menubar.querySelector('.right');
-  const wrap = document.createElement('div');
-  wrap.id = 'ghr-menubar-arena';
-  wrap.style.cssText = 'display:inline-flex;align-items:center;gap:0.45rem;margin-left:0.5rem';
-  wrap.innerHTML = `
-    <button type="button" class="arena-bar-btn ghost" id="ghr-bar-home">← Arena Leaderboards</button>
-    <button type="button" class="arena-bar-btn ghost" id="ghr-bar-switch-ahr">Switch to AHR ⚡</button>
-    <button type="button" class="arena-bar-btn ghost" id="ghr-bar-reset" title="Reset isolated sandbox branch">🌿 <span id="ghr-bar-branch">${esc((arenaState.branch || 'main').slice(0, 16))}</span> ↺</button>
-    <button type="button" class="arena-bar-btn" id="ghr-bar-toggle-drawer">🤖 Arena Agent Runner</button>
-  `;
-  menubar.insertBefore(wrap, right);
-
-  wrap.querySelector('#ghr-bar-home').addEventListener('click', returnToArenaHome);
-  wrap.querySelector('#ghr-bar-switch-ahr').addEventListener('click', () => enterPlatform('ahr'));
-  wrap.querySelector('#ghr-bar-reset').addEventListener('click', async () => {
-    const br = await ensureSandboxBranch(true);
-    wrap.querySelector('#ghr-bar-branch').textContent = br.slice(0, 16);
-    for (const f of document.querySelectorAll('#windows iframe')) f.contentWindow?.location?.reload();
-  });
-  wrap.querySelector('#ghr-bar-toggle-drawer').addEventListener('click', () => {
-    const dr = document.getElementById('ghr-arena-drawer');
-    dr.hidden = !dr.hidden;
-    document.body.classList.toggle('ghr-drawer-open', !dr.hidden && !dr.classList.contains('compact'));
-    if (!dr.hidden) renderGhrDrawer();
-  });
+  // Keep the desktop menubar completely clean and realistic (remove any legacy Arena pills)
+  document.getElementById('ghr-menubar-arena')?.remove();
+  if (!document.getElementById('ghr-panel-reopen')) {
+    const btn = document.createElement('button');
+    btn.id = 'ghr-panel-reopen';
+    btn.type = 'button';
+    btn.hidden = true;
+    btn.innerHTML = '◧ Agent Panel';
+    btn.addEventListener('click', () => {
+      const dr = document.getElementById('ghr-arena-drawer');
+      if (dr) dr.hidden = false;
+      btn.hidden = true;
+      document.body.classList.add('ghr-drawer-open');
+      renderGhrDrawer();
+    });
+    document.body.appendChild(btn);
+  }
 }
 
 function renderGhrDrawer() {
   const dr = document.getElementById('ghr-arena-drawer');
   if (!dr) return;
-  const brSpan = document.getElementById('ghr-bar-branch');
-  if (brSpan && arenaState.branch) brSpan.textContent = arenaState.branch.slice(0, 16);
 
   const prov = PROVIDERS.find((p) => p.id === arenaState.provider) || PROVIDERS[0];
+  const hasKey = Boolean((arenaState.apiKey || '').trim());
+  const quickTasks = arenaState.hydratedTasks.slice(0, 3);
 
   dr.innerHTML = `
     <div class="ghr-dr-head">
-      <div>
-        <b style="font-size:13px;color:#fff">🖥️ GHR Live GUI Agent Runner</b>
-        <div style="font-size:10.5px;color:#93c5fd">Sandbox: <code>${esc(arenaState.branch || 'main')}</code></div>
+      <div class="ghr-head-left">
+        <button type="button" class="ghr-icon-btn" id="ghr-back-home" title="Back to Healthcare Arena">← Arena</button>
+        <div class="ghr-seg" role="tablist" aria-label="Switch platform">
+          <button type="button" class="active" data-ghr-switch="ghr">GHR</button>
+          <button type="button" data-ghr-switch="ahr">AHR</button>
+        </div>
       </div>
-      <div style="display:flex;gap:5px">
-        <button type="button" class="ahr-pill" id="ghr-dr-compact" title="Compact view">${dr.classList.contains('compact') ? '⤢' : '-'}</button>
-        <button type="button" class="ahr-pill" id="ghr-dr-close" title="Hide drawer">✕</button>
+      <div class="ghr-head-left">
+        <button type="button" class="ghr-icon-btn" id="ghr-reset-branch" title="Reset sandbox (${esc(arenaState.branch || 'main')})">↻</button>
+        <button type="button" class="ghr-icon-btn" id="ghr-dr-close" title="Collapse side panel">◧</button>
       </div>
     </div>
-    <div class="ghr-dr-body">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <div class="ahr-cfg-field">
-          <label>API Provider</label>
-          <select class="ahr-dark-input" data-cfg="provider">
-            ${PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === arenaState.provider ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+
+    <div class="ghr-chat-scroll" id="ghr-stream">
+      <div class="ghr-empty-state">
+        <div class="ghr-empty-title">Healthcare Arena Agent</div>
+        <div class="ghr-empty-sub">Run a live clinical agent directly on the hospital desktop beside this panel, or click any app in the Dock to explore manually.</div>
+        <div class="ghr-quick-list">
+          ${quickTasks.map((t) => `
+            <button type="button" class="ghr-quick-btn" data-quick-task="${esc(t.id)}">
+              ${esc(t.title)}
+              <span>${esc(t.category)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="ghr-metrics-line" id="ghr-metrics-bar"></div>
+
+    <div class="ghr-composer-wrap">
+      <div class="ghr-settings-pop" id="ghr-settings-pop" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:12px;font-weight:750;color:#1d1d1f">Agent &amp; API Key Settings</span>
+          <button type="button" class="ghr-icon-btn" id="ghr-pop-close" style="height:22px;min-width:22px">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <label class="ghr-light-label">Provider</label>
+            <select class="ghr-light-input" data-cfg="provider">
+              ${PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === arenaState.provider ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="ghr-light-label">Custom Model ID</label>
+            <input type="text" class="ghr-light-input" data-cfg="customModel" placeholder="optional" value="${esc(arenaState.customModel)}">
+          </div>
+        </div>
+        <div>
+          <label class="ghr-light-label">API Key (kept in this browser tab only)</label>
+          <input type="password" class="ghr-light-input" data-cfg="apiKey" placeholder="${esc(prov.keyPlaceholder)}" value="${esc(arenaState.apiKey)}" autocomplete="off">
+        </div>
+        ${arenaState.provider === 'custom' ? `
+          <div>
+            <label class="ghr-light-label">Custom Base URL</label>
+            <input type="url" class="ghr-light-input" data-cfg="baseUrl" value="${esc(arenaState.baseUrl)}">
+          </div>
+        ` : ''}
+        <div style="display:grid;grid-template-columns:1fr 68px;gap:8px">
+          <div>
+            <label class="ghr-light-label">Harness</label>
+            <select class="ghr-light-input" data-cfg="harness">
+              ${HARNESSES.ghr.map((h) => `<option value="${h.id}" ${h.id === arenaState.ghrHarness ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="ghr-light-label">Steps</label>
+            <input type="number" class="ghr-light-input" data-cfg="maxSteps" min="3" max="45" value="${arenaState.maxSteps}">
+          </div>
+        </div>
+        <div>
+          <label class="ghr-light-label">Clinical Task Preset</label>
+          <select class="ghr-light-input" data-cfg="task">
+            ${arenaState.hydratedTasks.map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`).join('')}
+            <option value="__custom__">Write custom clinical task...</option>
           </select>
         </div>
-        <div class="ahr-cfg-field">
-          <label>Model</label>
-          <select class="ahr-dark-input" data-cfg="model">
-            ${prov.models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
-          </select>
+      </div>
+
+      <div class="ghr-composer-box">
+        <textarea class="ghr-composer-ta" data-cfg="prompt" rows="2" placeholder="Ask the agent to complete a clinical task...">${esc(arenaState.customPrompt)}</textarea>
+        <div class="ghr-composer-bar">
+          <div class="ghr-composer-left">
+            <button type="button" class="ghr-chip-btn ${hasKey ? '' : 'warn'}" id="ghr-toggle-settings" title="Configure API key, harness & task presets">${hasKey ? '⚙ Settings' : '+ API Key'}</button>
+            <select class="ghr-inline-model" data-cfg="model" aria-label="Select model">
+              ${prov.models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label.replace(/\s*\(.*?\)/g, ''))}</option>`).join('')}
+            </select>
+          </div>
+          <button type="button" class="ghr-send-btn" id="ghr-run-btn" title="Run agent">↑</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:6px">
-        <div class="ahr-cfg-field">
-          <label>Your API Key (BYOK · Tab-only)</label>
-          <input type="password" class="ahr-dark-input" data-cfg="apiKey" placeholder="${esc(prov.keyPlaceholder)}" value="${esc(arenaState.apiKey)}" autocomplete="off">
-        </div>
-        <div class="ahr-cfg-field">
-          <label>Custom Model ID</label>
-          <input type="text" class="ahr-dark-input" data-cfg="customModel" placeholder="optional..." value="${esc(arenaState.customModel)}">
-        </div>
-      </div>
-      ${arenaState.provider === 'custom' ? `
-        <div class="ahr-cfg-field">
-          <label>Custom Base URL</label>
-          <input type="url" class="ahr-dark-input" data-cfg="baseUrl" value="${esc(arenaState.baseUrl)}">
-        </div>
-      ` : ''}
-      <div style="display:grid;grid-template-columns:1fr 74px;gap:6px">
-        <div class="ahr-cfg-field">
-          <label>GUI Computer-Use Harness</label>
-          <select class="ahr-dark-input" data-cfg="harness">
-            ${HARNESSES.ghr.map((h) => `<option value="${h.id}" ${h.id === arenaState.ghrHarness ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="ahr-cfg-field">
-          <label>Max Steps</label>
-          <input type="number" class="ahr-dark-input" data-cfg="maxSteps" min="3" max="45" value="${arenaState.maxSteps}">
-        </div>
-      </div>
-      <div class="ahr-cfg-field">
-        <label>Clinical Task (or Write Custom)</label>
-        <select class="ahr-dark-input" data-cfg="task">
-          ${arenaState.hydratedTasks.map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`).join('')}
-          <option value="__custom__">✍️ Write Custom Clinical Task...</option>
-        </select>
-      </div>
-      <textarea class="ahr-dark-input" data-cfg="prompt" rows="3" style="resize:vertical">${esc(arenaState.customPrompt)}</textarea>
-      <div style="display:flex;gap:6px">
-        <button type="button" class="ahr-pill primary" id="ghr-run-btn" style="flex:1;justify-content:center;padding:8px">▶ Run Agent on Live GHR Desktop</button>
-      </div>
-      <div id="ghr-metrics-bar" style="font-size:11px;color:#94a3b8;display:flex;flex-wrap:wrap;gap:8px;padding:4px 0">
-        <span>Click Dock icons below anytime, or run a live CUA model above.</span>
-      </div>
-      <div id="ghr-stream" style="display:flex;flex-direction:column;gap:7px"></div>
     </div>
   `;
 
   bindProviderControls(dr, 'ghr', () => renderGhrDrawer());
 
-  dr.querySelector('#ghr-dr-close')?.addEventListener('click', () => { dr.hidden = true; document.body.classList.remove('ghr-drawer-open'); });
-  dr.querySelector('#ghr-dr-compact')?.addEventListener('click', () => {
-    dr.classList.toggle('compact');
-    document.body.classList.toggle('ghr-drawer-open', !dr.hidden && !dr.classList.contains('compact'));
-    dr.querySelector('#ghr-dr-compact').textContent = dr.classList.contains('compact') ? '⤢' : '-';
+  const pop = dr.querySelector('#ghr-settings-pop');
+  dr.querySelector('#ghr-toggle-settings')?.addEventListener('click', () => {
+    pop.hidden = !pop.hidden;
+    if (!pop.hidden && !arenaState.apiKey.trim()) pop.querySelector('[data-cfg="apiKey"]')?.focus();
+  });
+  dr.querySelector('#ghr-pop-close')?.addEventListener('click', () => { pop.hidden = true; });
+  dr.querySelector('[data-cfg="apiKey"]')?.addEventListener('input', () => {
+    const btn = dr.querySelector('#ghr-toggle-settings');
+    if (btn) {
+      const ok = Boolean(arenaState.apiKey.trim());
+      btn.classList.toggle('warn', !ok);
+      btn.textContent = ok ? '⚙ Settings' : '+ API Key';
+    }
   });
 
+  dr.querySelector('#ghr-back-home')?.addEventListener('click', returnToArenaHome);
+  dr.querySelector('[data-ghr-switch="ahr"]')?.addEventListener('click', () => enterPlatform('ahr'));
+  dr.querySelector('#ghr-reset-branch')?.addEventListener('click', async () => {
+    await ensureSandboxBranch(true);
+    for (const f of document.querySelectorAll('#windows iframe')) f.contentWindow?.location?.reload();
+  });
+  dr.querySelector('#ghr-dr-close')?.addEventListener('click', () => {
+    dr.hidden = true;
+    document.body.classList.remove('ghr-drawer-open');
+    const reopen = document.getElementById('ghr-panel-reopen');
+    if (reopen) reopen.hidden = false;
+  });
+
+  for (const qb of dr.querySelectorAll('[data-quick-task]')) {
+    qb.addEventListener('click', () => {
+      const t = arenaState.hydratedTasks.find((x) => x.id === qb.dataset.quickTask);
+      if (t) {
+        arenaState.selectedTaskId = t.id;
+        arenaState.customPrompt = t.prompt;
+        const ta = dr.querySelector('[data-cfg="prompt"]');
+        if (ta) { ta.value = t.prompt; ta.focus(); }
+      }
+    });
+  }
+
   const runBtn = dr.querySelector('#ghr-run-btn');
-  runBtn?.addEventListener('click', async () => {
+  const startRun = async () => {
     if (arenaState.running) {
       arenaState.abortCtrl?.abort();
       return;
     }
     const streamEl = dr.querySelector('#ghr-stream');
     const metricsEl = dr.querySelector('#ghr-metrics-bar');
-    if (!arenaState.apiKey.trim()) {
-      appendStreamEvent(streamEl, null, { type: 'tool_result', name: 'API Key Required', text: 'Paste your API key above to watch the GUI agent drive the Hospital Desktop.', isError: true, latencyMs: 0 });
-      dr.querySelector('[data-cfg="apiKey"]')?.focus();
+    const promptText = (arenaState.customPrompt || '').trim();
+    if (!promptText) {
+      dr.querySelector('[data-cfg="prompt"]')?.focus();
       return;
     }
+    if (!arenaState.apiKey.trim()) {
+      pop.hidden = false;
+      pop.querySelector('[data-cfg="apiKey"]')?.focus();
+      return;
+    }
+    pop.hidden = true;
     streamEl.replaceChildren();
+    const userBubble = document.createElement('div');
+    userBubble.className = 'ghr-user-bubble';
+    userBubble.textContent = promptText;
+    streamEl.appendChild(userBubble);
+
     arenaState.running = true;
     arenaState.abortCtrl = new AbortController();
-    runBtn.textContent = '■ Stop GUI Agent';
-    runBtn.style.background = '#dc2626';
+    runBtn.textContent = '■';
+    runBtn.classList.add('stop');
 
     try {
       await runGhrAgent({
         branch: arenaState.branch || 'main',
-        taskPrompt: arenaState.customPrompt,
+        taskPrompt: promptText,
         provider: arenaState.provider,
         model: resolvedModel(),
         modelMeta: resolvedModelMeta(),
@@ -2883,8 +3238,15 @@ function renderGhrDrawer() {
       appendStreamEvent(streamEl, metricsEl, { type: 'tool_result', name: 'GUI Agent', text: err.message, isError: true, latencyMs: 0 });
     } finally {
       arenaState.running = false;
-      runBtn.textContent = '▶ Run Agent on Live GHR Desktop';
-      runBtn.style.background = '';
+      runBtn.textContent = '↑';
+      runBtn.classList.remove('stop');
+    }
+  };
+  runBtn?.addEventListener('click', startRun);
+  dr.querySelector('[data-cfg="prompt"]')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      startRun();
     }
   });
 }
