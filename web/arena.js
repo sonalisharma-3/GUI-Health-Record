@@ -267,6 +267,98 @@ const ARENA_CSS = `
   font-weight: 600;
 }
 
+/* Minimal Opening Terminal Screen */
+.ar-open-stage {
+  min-height: calc(100vh - 96px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+.ar-open-term {
+  width: 680px;
+  max-width: 100%;
+  background: #ffffff;
+  border: 1px solid #d7dfed;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.07), 0 2px 8px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+}
+.ar-open-inner {
+  padding: 48px 36px 46px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.ar-open-title {
+  font-size: clamp(2rem, 4.2vw, 3rem);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #6ea4ff;
+  margin: 0;
+}
+.ar-open-sub {
+  margin: -8px 0 4px;
+  font-size: 14px;
+  color: #6e6e73;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+}
+.ar-pill-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ar-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.ar-mode-pill.gui {
+  background: #faf5fd;
+  color: #1d1d1f;
+  border: 1px solid #d6b6ea;
+  box-shadow: 0 2px 8px rgba(183, 132, 220, 0.14);
+}
+.ar-mode-pill.gui:hover {
+  background: #f3e4fb;
+  border-color: #b784dc;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(183, 132, 220, 0.24);
+}
+.ar-mode-pill.ahr {
+  background: #1d1d1f;
+  color: #ffffff;
+  border: 1px solid #1d1d1f;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+.ar-mode-pill.ahr:hover {
+  background: #2c2c30;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(110, 164, 255, 0.28);
+}
+.ar-mode-pill .caret {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  color: #85B5FF;
+  font-weight: 800;
+}
+.ar-cat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
 /* Main Scroll Canvas */
 .ar-main {
   flex: 1;
@@ -1108,7 +1200,7 @@ const sessionStore = {
 };
 
 const arenaState = {
-  topTab: 'leaderboards', // 'overview' | 'leaderboards' | 'methodology' | 'tools'
+  topTab: 'home', // 'home' | 'leaderboard' | 'about'
   category: 'OVERALL',
   metric: 'pass_pct', // 'pass_pct' | 'completion_pct'
   searchQuery: '',
@@ -1350,113 +1442,68 @@ function renderArenaHome() {
   const root = document.getElementById('arena-home');
   if (!root) return;
 
-  const taskOptions = arenaState.hydratedTasks
-    .map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`)
-    .join('');
-
   const catObj = ARENA_CATEGORIES.find((c) => c.id === arenaState.category) || ARENA_CATEGORIES[0];
   const toolCatalog = arenaState.serverInfo.toolCatalog?.tools || [];
 
   let mainBodyHtml = '';
 
-  // Always show the 2 Platform Picker Cards at top on Leaderboards & Overview
-  const platformPickerHtml = `
-    <div class="ar-hero-header">
-      <div>
-        <h1 class="ar-hero-title"><span class="ar-hero-prompt">&gt;</span>Healthcare Agent Arena<span class="ar-cursor"></span></h1>
-        <p class="ar-hero-sub">${esc(ARENA_META.subtitle)}</p>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#475467;font-family:ui-monospace,Menlo,monospace">
-        <span style="background:#f6f8fb;border:1px solid #dce4f2;padding:5px 11px;border-radius:7px"><span class="ar-status-dot" style="margin-right:6px"></span><b>2,700</b> paired runs · <b>150</b> clinical tasks · <b>BYOK</b> live sandbox</span>
-      </div>
-    </div>
-
-    <div class="ar-platforms-grid">
-      <div class="ar-plat-card ahr">
-        <div class="ar-term-bar">
-          <span style="display:inline-flex;align-items:center;gap:8px">
-            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/arena/agent-health-record-v2</span>
-          </span>
-          <span class="ar-brand-sub">94.0% Peak · 11.3× Faster</span>
-        </div>
-        <div class="ar-plat-inner">
-          <div class="ar-plat-top">
-            <div>
-              <div class="ar-plat-kicker">Agent-Native Clinical OS · 78 MCP Tools</div>
-              <h2 class="ar-plat-name">Agent Health Record (AHR v2)</h2>
+  if (arenaState.topTab === 'home') {
+    mainBodyHtml = `
+      <div class="ar-open-stage">
+        <div class="ar-open-term">
+          <div class="ar-term-bar">
+            <span style="display:inline-flex;align-items:center;gap:8px">
+              <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+              <span class="ar-status-dot"></span>
+              <span>~/healthcare-arena</span>
+            </span>
+            <span class="ar-brand-sub">BYOK · Live Sandbox</span>
+          </div>
+          <div class="ar-open-inner">
+            <h1 class="ar-open-title"><span class="ar-hero-prompt">&gt;</span>Healthcare Arena<span class="ar-cursor"></span></h1>
+            <p class="ar-open-sub">select a live clinical platform to begin</p>
+            <div class="ar-pill-row">
+              <button type="button" class="ar-mode-pill gui" data-launch-platform="ghr" data-testid="launch-ghr-btn">
+                GUI
+              </button>
+              <button type="button" class="ar-mode-pill ahr" data-launch-platform="ahr" data-testid="launch-ahr-btn">
+                <span class="caret">&gt;</span> Agent Native
+              </button>
             </div>
           </div>
-          <p class="ar-plat-desc">
-            Live agent-native hospital platform uniting <b>78 domain-specialized MCP tools</b> built by Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra &amp; Claude Fable 5.2 over synthetic FHIR records, DICOM CT/CXR slices, gigapixel WSI pathology &amp; 12-lead ECGs.
-          </p>
-          <div class="ar-stat-strip">
-            <span class="ar-stat-chip"><b>78</b> Curated MCP Tools</span>
-            <span class="ar-stat-chip"><b>2.6–11.6</b> Calls/Task</span>
-            <span class="ar-stat-chip"><b>21s–38s</b> Frontier Latency</span>
-            <span class="ar-stat-chip"><b>BYOK</b> Model + Harness</span>
-          </div>
-          <div class="ar-plat-launch-row">
-            <select class="ar-plat-task-sel" data-plat-task="ahr" aria-label="Choose starter task for AHR">${taskOptions}</select>
-            <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr" data-testid="launch-ahr-btn">
-              &gt; Enter Live AHR →
-            </button>
-          </div>
         </div>
       </div>
-
-      <div class="ar-plat-card ghr">
-        <div class="ar-term-bar">
-          <span style="display:inline-flex;align-items:center;gap:8px">
-            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/arena/gui-health-record</span>
-          </span>
-          <span class="ar-brand-sub" style="background:#faf5fd;border-color:#E7D0F2;color:#6d28d9">71.3% Peak CUA · Full Desktop</span>
-        </div>
-        <div class="ar-plat-inner">
-          <div class="ar-plat-top">
-            <div>
-              <div class="ar-plat-kicker">Browser GUI Workstation · 13 Hospital Apps</div>
-              <h2 class="ar-plat-name">GUI Health Record (GHR)</h2>
-            </div>
-          </div>
-          <p class="ar-plat-desc">
-            Full graphical hospital desktop spanning <b>EHR, Diagnostic PACS, WSI Digital Pathology, Pharmacy, LIS, Bed Board, Central Station RPM, Payer &amp; Patient Portal</b> over the exact same synthetic patients and medical images.
-          </p>
-          <div class="ar-stat-strip">
-            <span class="ar-stat-chip"><b>13</b> Clinical GUIs</span>
-            <span class="ar-stat-chip"><b>Set-of-Marks</b> + Live Cursor</span>
-            <span class="ar-stat-chip"><b>FHIR R4/R5</b> · DICOMweb · HL7</span>
-            <span class="ar-stat-chip"><b>BYOK</b> Vision &amp; DOM</span>
-          </div>
-          <div class="ar-plat-launch-row">
-            <select class="ar-plat-task-sel" data-plat-task="ghr" aria-label="Choose starter task for GHR">${taskOptions}</select>
-            <button type="button" class="ar-launch-cta ghr" data-launch-platform="ghr" data-testid="launch-ghr-btn">
-              &gt; Enter Live GHR →
-            </button>
-          </div>
-        </div>
+    `;
+  } else if (arenaState.topTab === 'leaderboard') {
+    const catPillsHtml = `
+      <div class="ar-cat-strip">
+        ${ARENA_CATEGORIES.map((c) => `
+          <button type="button" class="ar-btn ${arenaState.category === c.id ? 'dark' : ''}" data-cat="${c.id}">
+            ${esc(c.label)} <span style="opacity:0.7;font-family:ui-monospace,Menlo,monospace;font-size:11px">${c.count}</span>
+          </button>
+        `).join('')}
       </div>
-    </div>
-  `;
-
-  if (arenaState.topTab === 'leaderboards') {
+    `;
     const primaryGrid = `
       <div class="ar-section-bar">
         <div>
-          <h2 class="ar-section-title">${esc(catObj.label)} Leaderboards</h2>
-          <div style="font-size:13px;color:#71717a">${esc(catObj.desc)} (${catObj.count} paired held-out tasks)</div>
+          <h2 class="ar-section-title">${esc(catObj.label)} Leaderboard</h2>
+          <div style="font-size:13px;color:#6e6e73">${esc(catObj.desc)} (${catObj.count} paired held-out tasks)</div>
         </div>
-        <div class="ar-metric-toggle" role="tablist">
-          <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Strict Task Pass %</button>
-          <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Checkpoint Rubric %</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
+          <div class="ar-metric-toggle" role="tablist">
+            <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Pass %</button>
+            <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Rubric %</button>
+          </div>
         </div>
       </div>
+      ${catPillsHtml}
       <div class="ar-lb-grid">
         ${buildLeaderboardCard({
-          title: 'Agent Health Record (AHR) Index',
+          title: 'Agent Native (AHR v2) Index',
           icon: '✳',
-          subtitle: 'What is the best agentic model with the 78 Agent-Native clinical MCP tools?',
+          subtitle: '78 Agent-Native clinical MCP tools over synthetic FHIR, DICOM, WSI & ECG',
           rows: LEADERBOARD_DATA.ahr,
           categoryId: arenaState.category,
           metric: arenaState.metric,
@@ -1465,193 +1512,129 @@ function renderArenaHome() {
         ${buildLeaderboardCard({
           title: 'GUI Health Record (GHR) Index',
           icon: '🖥️',
-          subtitle: 'Which computer-use agent performs best on the 13-app Hospital GUI Desktop?',
+          subtitle: '13-application Hospital GUI Desktop via browser computer-use agents',
           rows: LEADERBOARD_DATA.ghr,
           categoryId: arenaState.category,
           metric: arenaState.metric,
           platformKey: 'ghr',
         })}
       </div>
-    `;
-
-    const subArenasHtml = arenaState.category === 'OVERALL' ? `
-      <div class="ar-section-bar" style="margin-top:32px">
-        <div>
-          <h2 class="ar-section-title">Clinical Specialty Sub-Arenas</h2>
-          <div style="font-size:13px;color:#71717a">Domain breakdowns across Clinical Reasoning, Longitudinal EHR Retrieval, 12-Lead ECG &amp; Diagnostic Radiology</div>
+      <div class="ar-lb-card" style="margin-bottom:20px">
+        <div class="ar-term-bar">
+          <span style="display:inline-flex;align-items:center;gap:8px">
+            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+            <span>~/leaderboard/pareto-frontier</span>
+          </span>
+          <span class="ar-brand-sub">AHR (Blue) vs. GHR (Gray)</span>
         </div>
-      </div>
-      <div class="ar-lb-grid">
-        ${buildLeaderboardCard({
-          title: 'AHR · Clinical Reasoning & Staging',
-          icon: '⚕️',
-          subtitle: 'KDIGO AKI/CKD, Child-Pugh, MELD, electrolyte & causal clinical rules (53 tasks)',
-          rows: LEADERBOARD_DATA.ahr,
-          categoryId: 'REASONING',
-          metric: arenaState.metric,
-          platformKey: 'ahr',
-        })}
-        ${buildLeaderboardCard({
-          title: 'GHR · Clinical Reasoning & Staging',
-          icon: '⚕️',
-          subtitle: 'Same 53 clinical staging & reasoning tasks executed purely via Hospital GUI',
-          rows: LEADERBOARD_DATA.ghr,
-          categoryId: 'REASONING',
-          metric: arenaState.metric,
-          platformKey: 'ghr',
-        })}
-        ${buildLeaderboardCard({
-          title: 'AHR · EHR & Administrative Workflows',
-          icon: '📋',
-          subtitle: 'Cross-chart labs, MAR medication timing, fluid balance & coding (44 tasks)',
-          rows: LEADERBOARD_DATA.ahr,
-          categoryId: 'ADMIN',
-          metric: arenaState.metric,
-          platformKey: 'ahr',
-        })}
-        ${buildLeaderboardCard({
-          title: 'GHR · EHR & Administrative Workflows',
-          icon: '📋',
-          subtitle: 'Same 44 longitudinal chart & operational tasks via Browser GUI',
-          rows: LEADERBOARD_DATA.ghr,
-          categoryId: 'ADMIN',
-          metric: arenaState.metric,
-          platformKey: 'ghr',
-        })}
-      </div>
-    ` : '';
-
-    mainBodyHtml = platformPickerHtml + primaryGrid + subArenasHtml + `<p style="font-size:12px;color:#71717a;margin-top:8px">* $/Task shows direct CLI-logged cost for Anthropic runs and token/call-profile API estimates for Gemini &amp; OpenAI runs. Every task executes inside an isolated copy-on-write sandbox branch.</p>`;
-  } else if (arenaState.topTab === 'overview') {
-    mainBodyHtml = `
-      ${platformPickerHtml}
-      <div class="ar-lb-grid">
-        <div class="ar-lb-card" style="grid-column: 1 / -1">
-          <div class="ar-lb-head">
-            <div>
-              <h3 class="ar-lb-title">Pareto Frontier: Agent Health Record (Blue Circles) vs. GUI Health Record (Gray Squares)</h3>
-              <p class="ar-lb-sub">Dashed lines connect each model's paired GUI performance to its Agent-Native MCP performance on the identical 150 clinical tasks.</p>
-            </div>
-          </div>
+        <div class="ar-lb-body">
+          <h3 class="ar-lb-title" style="margin-bottom:4px">Pareto Frontier: Accuracy vs. Wall-Clock Latency</h3>
+          <p class="ar-lb-sub" style="margin-bottom:10px">Dashed lines connect each model's GUI baseline to its Agent-Native MCP performance on the identical 150 tasks.</p>
           ${buildParetoSvg()}
         </div>
       </div>
-      <div class="ar-lb-card">
-        <h3 class="ar-lb-title" style="margin-bottom:6px">4-Model Co-Designed Tool Consolidation (146 → 78 MCP Tools)</h3>
-        <p class="ar-lb-sub" style="margin-bottom:14px">Four frontier models independently designed clinical tool layers; overlapping tools were benchmarked head-to-head on practice cases to retain the highest-coverage implementation per clinical job.</p>
-        <table class="ar-table">
-          <thead>
-            <tr><th>DESIGNER MODEL</th><th>BRIEF</th><th>TOOLS BUILT</th><th>SELECTED IN AHR v2</th><th style="text-align:left;padding-left:16px">SIGNATURE TOOLS</th></tr>
-          </thead>
-          <tbody>
-            ${TOOL_LINEAGE_SUMMARY.map((t) => `
-              <tr>
-                <td><div class="ar-model-cell">${providerLogoSvg(t.provider, 16)} <span class="ar-model-name">${esc(t.designer)}</span></div></td>
-                <td>${esc(t.brief)}</td>
-                <td>${t.built || '—'}</td>
-                <td class="ar-score-strong">${t.selected}</td>
-                <td style="text-align:left;padding-left:16px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#334155">${esc(t.highlights)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
     `;
-  } else if (arenaState.topTab === 'tools') {
+    mainBodyHtml = primaryGrid + `<p style="font-size:12px;color:#6e6e73;margin-top:4px">* $/Task shows direct CLI-logged cost for Anthropic runs and token/call-profile API estimates for Gemini &amp; OpenAI runs.</p>`;
+  } else {
+    // About view (Methodology + 4-Model Tool Consolidation + Searchable 78 MCP Tools)
     const tf = arenaState.toolFilter.toLowerCase();
     const df = arenaState.designerFilter;
     const filteredTools = toolCatalog.filter((t) => (!tf || t.name.toLowerCase().includes(tf) || t.domain.toLowerCase().includes(tf)) && (df === 'all' || t.designerKey === df));
     mainBodyHtml = `
-      <div class="ar-hero-header">
-        <div>
-          <h1 class="ar-hero-title">Agent Health Record v2 — 78 MCP Tools Catalog</h1>
-          <p class="ar-hero-sub">Every exposed MCP tool on <code>/agent-native/mcp?branch=&lt;sandbox&gt;</code>, its model designer, and absorbed overlapping tools.</p>
+      <div class="ar-lb-card" style="margin-bottom:20px">
+        <div class="ar-term-bar">
+          <span style="display:inline-flex;align-items:center;gap:8px">
+            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+            <span>~/healthcare-arena/about</span>
+          </span>
+          <span class="ar-brand-sub">2,700 Paired Runs · 150 Tasks</span>
         </div>
-        <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr">Test Tools Live in AHR →</button>
+        <div class="ar-lb-body">
+          <h2 class="ar-hero-title" style="font-size:24px;margin-bottom:10px"><span class="ar-hero-prompt">&gt;</span>About Healthcare Arena</h2>
+          <p style="color:#334155;font-size:14px;margin:0 0 12px">
+            <b>Healthcare Arena</b> lets you benchmark and interactively test frontier AI models on two live hospital platforms built over the exact same synthetic patient records, FHIR R4/R5 store, DICOM imaging, Whole-Slide Digital Pathology, and 12-lead ECGs:
+          </p>
+          <ul style="color:#334155;font-size:13.5px;line-height:1.7;padding-left:20px;margin:0 0 16px">
+            <li><b>GUI (GUI Health Record):</b> Full 13-application Hospital Desktop (EHR, PACS, Pathology, Pharmacy, LIS, Bed Board, Central Station RPM, Payer, Portal) with live in-browser Set-of-Marks &amp; DOM computer-use harnesses.</li>
+            <li><b>Agent Native (Agent Health Record v2):</b> 78 curated MCP tools consolidated from 146 candidate tools designed by Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra &amp; Claude Fable 5.2, running on <code>/agent-native/mcp?branch=&lt;sandbox&gt;</code>.</li>
+            <li><b>BYOK &amp; Copy-on-Write Sandboxes:</b> Bring your own API key (Anthropic, OpenAI, Gemini, OpenRouter, or custom endpoint — kept in browser tab memory only), choose any model &amp; harness, and run custom or benchmark clinical tasks in an isolated sandbox branch without mutating baseline data.</li>
+          </ul>
+          <div class="ar-pill-row">
+            <button type="button" class="ar-mode-pill gui" data-launch-platform="ghr">GUI</button>
+            <button type="button" class="ar-mode-pill ahr" data-launch-platform="ahr"><span class="caret">&gt;</span> Agent Native</button>
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-        <input type="search" class="ar-search" style="width:280px" id="ar-tool-cat-search" placeholder="Filter 78 tools by name or specialty..." value="${esc(arenaState.toolFilter)}">
-        ${[['all', 'All (78)'], ['opus', 'Opus 5.5'], ['neon', 'Gemini 4 Neon'], ['astra', 'GPT-6.2 Astra'], ['fable', 'Claude Fable 5.2'], ['combined', 'Combined']].map(([k, lbl]) => `
-          <button type="button" class="ar-btn ${df === k ? 'dark' : ''}" data-designer-filter="${k}">${esc(lbl)}</button>
-        `).join('')}
+
+      <div class="ar-lb-card" style="margin-bottom:20px">
+        <div class="ar-term-bar">
+          <span style="display:inline-flex;align-items:center;gap:8px">
+            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+            <span>~/agent-native/consolidation (146 → 78 tools)</span>
+          </span>
+        </div>
+        <div class="ar-lb-body">
+          <table class="ar-table">
+            <thead>
+              <tr><th>DESIGNER MODEL</th><th>BRIEF</th><th>BUILT</th><th>SELECTED</th><th style="text-align:left;padding-left:14px">SIGNATURE TOOLS</th></tr>
+            </thead>
+            <tbody>
+              ${TOOL_LINEAGE_SUMMARY.map((t) => `
+                <tr>
+                  <td><div class="ar-model-cell">${providerLogoSvg(t.provider, 16)} <span class="ar-model-name">${esc(t.designer)}</span></div></td>
+                  <td>${esc(t.brief)}</td>
+                  <td>${t.built || '—'}</td>
+                  <td class="ar-score-strong">${t.selected}</td>
+                  <td style="text-align:left;padding-left:14px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#334155">${esc(t.highlights)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ar-section-bar">
+        <h3 class="ar-section-title" style="font-size:18px">78 Agent-Native MCP Tools</h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input type="search" class="ar-search" style="width:220px" id="ar-tool-cat-search" placeholder="Filter 78 tools..." value="${esc(arenaState.toolFilter)}">
+          ${[['all', 'All'], ['opus', 'Opus'], ['neon', 'Neon'], ['astra', 'Astra'], ['fable', 'Fable'], ['combined', 'Combined']].map(([k, lbl]) => `
+            <button type="button" class="ar-btn ${df === k ? 'dark' : ''}" data-designer-filter="${k}">${esc(lbl)}</button>
+          `).join('')}
+        </div>
       </div>
       <div class="ar-tools-grid">
-        ${(filteredTools.length ? filteredTools : TOOL_LINEAGE_SUMMARY.map((x) => ({ name: x.highlights.split(',')[0], designer: x.designer, domain: x.brief, absorbedCount: 0 }))).map((t) => `
+        ${filteredTools.map((t) => `
           <div class="ar-tool-tile">
             <h4>${esc(t.name)}</h4>
-            <div style="font-size:12px;color:#52525b;margin-bottom:6px">${esc(t.domain)}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#71717a">
-              <span>Built by <b>${esc(t.designer)}</b></span>
-              ${t.absorbedCount ? `<span class="ar-model-tag">Absorbed +${t.absorbedCount}</span>` : ''}
+            <div style="font-size:12px;color:#52525b;margin-bottom:5px">${esc(t.domain)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#71717a">
+              <span><b>${esc(t.designer)}</b></span>
+              ${t.absorbedCount ? `<span class="ar-model-tag">+${t.absorbedCount} absorbed</span>` : ''}
             </div>
           </div>
         `).join('')}
-      </div>
-    `;
-  } else {
-    mainBodyHtml = `
-      <div class="ar-lb-card" style="max-width:920px">
-        <h2 class="ar-hero-title" style="margin-bottom:10px">Evaluation &amp; Sandbox Methodology</h2>
-        <p style="color:#3f3f46;font-size:14.5px">
-          <b>Paired Clinical Environment:</b> Both <b>GUI Health Record (GHR)</b> and <b>Agent Health Record (AHR v2)</b> execute against the exact same underlying PostgreSQL / SQLite clinical store, FHIR R4/R5 resources, DICOM imaging volumes, Whole-Slide Digital Pathology pyramids, and 12-lead WFDB ECG waveforms.
-        </p>
-        <ul style="color:#3f3f46;font-size:14px;line-height:1.7;padding-left:20px">
-          <li><b>Copy-on-Write Branch Isolation (<code>?branch=sandbox-...</code>):</b> Every evaluation run and every interactive visitor session forks an instant copy-on-write sandbox branch from <code>main</code>. Agents can safely place orders, verify medications, draft notes, and file prior authorizations without ever mutating the baseline synthetic patient cohort.</li>
-          <li><b>Deterministic Checkpoint &amp; Database Read-Back Grading:</b> Tasks are scored without an LLM judge across 1–4 objective checkpoints verifying both structured JSON clinical values and live FHIR database write-backs on the sandbox branch.</li>
-          <li><b>Bring Your Own API Key (BYOK):</b> When testing models inside Live GHR or Live AHR, your API key stays in your browser tab's memory and is used solely to relay your active turn to your selected provider (Anthropic, OpenAI, Google Gemini, OpenRouter, or custom OpenAI-compatible endpoints).</li>
-        </ul>
-        <div style="display:flex;gap:10px;margin-top:18px">
-          <button type="button" class="ar-launch-cta ahr" data-launch-platform="ahr">Launch Live AHR Sandbox →</button>
-          <button type="button" class="ar-launch-cta ghr" data-launch-platform="ghr">Launch Live GHR Desktop →</button>
-        </div>
       </div>
     `;
   }
 
   root.innerHTML = `
-    <header class="ar-topbar">
-      <div class="ar-brand-wrap">
-        <button type="button" class="ar-icon-btn" id="ar-toggle-sidebar" aria-label="Toggle leaderboards sidebar" title="Toggle sidebar">☰</button>
-        <div class="ar-brand" id="ar-logo-home">
-          <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-          <span class="ar-status-dot"></span>
-          <span class="ar-term-path">~/healthcare-arena</span>
-          <span class="ar-brand-sub">GHR vs. AHR</span>
-        </div>
-      </div>
-      <nav class="ar-top-tabs" aria-label="Arena views">
-        <button type="button" class="ar-top-tab ${arenaState.topTab === 'overview' ? 'active' : ''}" data-top-tab="overview">Overview</button>
-        <button type="button" class="ar-top-tab ${arenaState.topTab === 'leaderboards' ? 'active' : ''}" data-top-tab="leaderboards">All Leaderboards</button>
-        <button type="button" class="ar-top-tab ${arenaState.topTab === 'tools' ? 'active' : ''}" data-top-tab="tools">78 MCP Tools</button>
-        <button type="button" class="ar-top-tab ${arenaState.topTab === 'methodology' ? 'active' : ''}" data-top-tab="methodology">Methodology</button>
-      </nav>
-      <div class="ar-top-right">
-        <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
-        <button type="button" class="ar-btn" data-launch-platform="ghr">Live GHR</button>
-        <button type="button" class="ar-btn dark" data-launch-platform="ahr">&gt; Live AHR</button>
-      </div>
-    </header>
     <div class="ar-body">
-      <aside class="ar-sidebar ${arenaState.sidebarOpen ? '' : 'collapsed'}">
-        <button type="button" class="ar-nav-item ${arenaState.topTab === 'overview' ? 'active' : ''}" data-top-tab="overview"><span>📊 Overview</span></button>
-        <button type="button" class="ar-nav-item ${arenaState.topTab === 'leaderboards' && arenaState.category === 'OVERALL' ? 'active' : ''}" data-cat="OVERALL"><span>🏆 All Leaderboards</span></button>
-        <button type="button" class="ar-nav-item ${arenaState.topTab === 'methodology' ? 'active' : ''}" data-top-tab="methodology"><span>📖 Methodology</span></button>
-
-        <div class="ar-nav-group">Live Platforms</div>
-        <button type="button" class="ar-nav-item" data-launch-platform="ahr"><span>⚡ Agent Health Record</span><span class="ar-nav-pill">78 MCP</span></button>
-        <button type="button" class="ar-nav-item" data-launch-platform="ghr"><span>🖥️ GUI Health Record</span><span class="ar-nav-pill">13 Apps</span></button>
-        <button type="button" class="ar-nav-item ${arenaState.topTab === 'tools' ? 'active' : ''}" data-top-tab="tools"><span>🧰 78 Tools Explorer</span></button>
-
-        <div class="ar-nav-group">Clinical Arenas</div>
-        ${ARENA_CATEGORIES.map((c) => `
-          <button type="button" class="ar-nav-item ${arenaState.topTab === 'leaderboards' && arenaState.category === c.id ? 'active' : ''}" data-cat="${c.id}">
-            <span>${esc(c.label)}</span>
-            <span class="ar-nav-pill">${c.count}</span>
-          </button>
-        `).join('')}
-
-        <div class="ar-nav-group">Workstation</div>
-        <button type="button" class="ar-nav-item" id="ar-classic-signin"><span>🔐 Classic Sign-In Screen</span></button>
+      <aside class="ar-sidebar ${arenaState.sidebarOpen ? '' : 'collapsed'}" style="width:210px;display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div class="ar-brand" id="ar-logo-home" style="padding:8px 10px 16px;border-bottom:1px dashed #d8e0ee;margin-bottom:12px;width:100%">
+            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
+            <span class="ar-term-path" style="font-size:11.5px">~/arena</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <button type="button" class="ar-nav-item ${arenaState.topTab === 'home' ? 'active' : ''}" data-top-tab="home"><span>&gt; Terminal</span></button>
+            <button type="button" class="ar-nav-item ${arenaState.topTab === 'about' ? 'active' : ''}" data-top-tab="about"><span>About</span></button>
+            <button type="button" class="ar-nav-item ${arenaState.topTab === 'leaderboard' ? 'active' : ''}" data-top-tab="leaderboard"><span>Leaderboard</span></button>
+          </div>
+        </div>
+        <div style="padding:10px 6px 4px;border-top:1px dashed #d8e0ee;display:flex;flex-direction:column;gap:6px">
+          <button type="button" class="ar-mode-pill gui" style="padding:6px 12px;font-size:12px;justify-content:center" data-launch-platform="ghr">GUI</button>
+          <button type="button" class="ar-mode-pill ahr" style="padding:6px 12px;font-size:12px;justify-content:center" data-launch-platform="ahr"><span class="caret">&gt;</span> Agent Native</button>
+        </div>
       </aside>
       <main class="ar-main">
         <div class="ar-container">${mainBodyHtml}</div>
@@ -1660,13 +1643,8 @@ function renderArenaHome() {
   `;
 
   // Wire events
-  root.querySelector('#ar-toggle-sidebar')?.addEventListener('click', () => {
-    arenaState.sidebarOpen = !arenaState.sidebarOpen;
-    renderArenaHome();
-  });
   root.querySelector('#ar-logo-home')?.addEventListener('click', () => {
-    arenaState.topTab = 'leaderboards';
-    arenaState.category = 'OVERALL';
+    arenaState.topTab = 'home';
     renderArenaHome();
   });
   for (const btn of root.querySelectorAll('[data-top-tab]')) {
@@ -1677,7 +1655,7 @@ function renderArenaHome() {
   }
   for (const btn of root.querySelectorAll('[data-cat]')) {
     btn.addEventListener('click', () => {
-      arenaState.topTab = 'leaderboards';
+      arenaState.topTab = 'leaderboard';
       arenaState.category = btn.dataset.cat;
       renderArenaHome();
     });
@@ -1686,13 +1664,6 @@ function renderArenaHome() {
     btn.addEventListener('click', () => {
       arenaState.metric = btn.dataset.metric;
       renderArenaHome();
-    });
-  }
-  for (const sel of root.querySelectorAll('[data-plat-task]')) {
-    sel.addEventListener('change', () => {
-      arenaState.selectedTaskId = sel.value;
-      const found = arenaState.hydratedTasks.find((t) => t.id === sel.value);
-      if (found) arenaState.customPrompt = found.prompt;
     });
   }
   for (const btn of root.querySelectorAll('[data-launch-platform]')) {
@@ -1719,10 +1690,6 @@ function renderArenaHome() {
     renderArenaHome();
     const next = root.querySelector('#ar-tool-cat-search');
     if (next) { next.focus(); next.setSelectionRange(pos, pos); }
-  });
-  root.querySelector('#ar-classic-signin')?.addEventListener('click', () => {
-    root.hidden = true;
-    desktopHooks?.showClassicLock?.();
   });
 }
 
