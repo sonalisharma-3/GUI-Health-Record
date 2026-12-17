@@ -57,7 +57,7 @@ export { ROLES };
  * and /auth/logout are answered before this rule, and the wallpapers (pictures only) are served so the sign-in screen
  * shows them. Everything else waits for a session.
  */
-export const SIGN_IN_PAGE = new Set(['/', '/index.html', '/desktop.js', '/arena.js', '/arena-data.js', '/arena-tasks-150.js', '/arena-runner.js', '/shared/ui.css', '/shared/context.js', '/shared/fhir.js', '/shared/roles.js', '/auth/roles']);
+export const SIGN_IN_PAGE = new Set(['/', '/index.html', '/desktop.js', '/arena.js', '/arena-data.js', '/arena-runner.js', '/shared/ui.css', '/shared/context.js', '/shared/fhir.js', '/shared/roles.js', '/auth/roles']);
 /** The audit trail is append-only: a single log entry is never changed or deleted through the API. */
 function refuseLogChange(method, p) {
   if (['DELETE', 'PUT', 'PATCH'].includes(method) && /^\/fhir\/R4\/(AuditEvent|TraceStep)(\/|$)/.test(p)) throw new HttpError(405, 'A log entry is never changed or deleted.', 'append-only');

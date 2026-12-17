@@ -7,7 +7,6 @@ import {
   ARENA_META,
   LEADERBOARD_DATA,
   LEADERBOARD_SUMMARY_150,
-  TOOL_LINEAGE_SUMMARY,
   ARENA_CATEGORIES,
   PROVIDERS,
   HARNESSES,
@@ -16,7 +15,6 @@ import {
   arenaLogoSvg,
   fmtDuration,
 } from '/arena-data.js';
-import { BENCHMARK_TASKS_150 } from '/arena-tasks-150.js';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -351,6 +349,62 @@ const ARENA_CSS = `
   color: #1d1d1f;
   line-height: 1.35;
 }
+.ar-oss-box {
+  background: #f8fafd;
+  border: 1px solid #dce4f2;
+  border-radius: 10px;
+  padding: 10px 11px;
+  font-size: 11.5px;
+  color: #475467;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ar-oss-box b { color: #1d1d1f; font-size: 12px; }
+.ar-oss-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #ffffff;
+  border: 1px solid #d5deec;
+  color: #1d1d1f;
+  text-decoration: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: all 0.14s ease;
+}
+.ar-oss-link:hover { border-color: #85B5FF; background: #eef6ff; }
+.ar-info-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.ar-info-card {
+  background: #ffffff;
+  border: 1px solid #d7dfed;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 0 4px 16px rgba(15,23,42,0.03);
+  transition: all 0.15s ease;
+}
+.ar-info-card:hover {
+  border-color: #85B5FF;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(110,164,255,0.14);
+}
+.ar-info-card h4 { margin: 0; font-size: 15px; font-weight: 700; color: #1d1d1f; }
+.ar-info-card p { margin: 0; font-size: 12.5px; color: #52525b; line-height: 1.5; }
+.ar-info-link { margin-top: auto; padding-top: 4px; font-size: 12px; font-weight: 700; color: #3b66c4; }
+
 .ar-flag-box {
   margin-top: 10px;
   padding: 10px 12px;
@@ -1395,9 +1449,9 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
       <div class="ar-term-bar">
         <span style="display:inline-flex;align-items:center;gap:8px">
           <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-          <span>~/leaderboard/${platformKey === 'ahr' ? 'ahr-v2' : 'ghr-gui'}/${categoryId.toLowerCase()}</span>
+          <span>~/leaderboard/${platformKey === 'ahr' ? 'agent-health-record' : 'gui-health-record'}/${categoryId.toLowerCase()}</span>
         </span>
-        <span class="ar-brand-sub" style="${platformKey === 'ghr' ? 'background:#faf5fd;border-color:#E7D0F2;color:#6d28d9' : ''}">${platformKey === 'ahr' ? '78 MCP Tools' : '13 GUI Apps'}</span>
+        <span class="ar-brand-sub" style="${platformKey === 'ghr' ? 'background:#faf5fd;border-color:#E7D0F2;color:#6d28d9' : ''}">${platformKey === 'ahr' ? 'Agent Health Record' : 'GUI Health Record'}</span>
       </div>
       <div class="ar-lb-body">
       <div class="ar-lb-head">
@@ -1406,7 +1460,7 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
           <p class="ar-lb-sub">${esc(subtitle)}</p>
         </div>
         <button type="button" class="ar-btn" data-launch-platform="${platformKey}">
-          Try ${platformKey.toUpperCase()} →
+          Launch ${platformKey.toUpperCase()} →
         </button>
       </div>
       <div class="ar-vchart">
@@ -1419,13 +1473,32 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
         <thead>
           <tr>
             <th>TOP ${mapped.length}</th>
-            <th>${metric === 'completion_pct' ? 'RUBRIC %' : 'PASS %'}</th>
+            <th>SCORE</th>
             <th>$/TASK</th>
-            <th>${platformKey === 'ahr' ? 'MCP CALLS' : 'GUI STEPS'}</th>
             <th>TIME/TASK</th>
           </tr>
         </thead>
-        <tbody>${rowsHtml}</tbody>
+        <tbody>
+          ${mapped.map((r, idx) => {
+            const rank = idx + 1;
+            const rankCls = rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : '';
+            const costStr = r.cost_usd != null ? `$${r.cost_usd.toFixed(2)}` : '—';
+            return `
+              <tr>
+                <td>
+                  <div class="ar-model-cell">
+                    <span class="ar-rank ${rankCls}">${rank}</span>
+                    ${providerLogoSvg(r.provider, 16)}
+                    <span class="ar-model-name">${esc(r.name)}</span>
+                  </div>
+                </td>
+                <td class="ar-score-strong">${r.displayScore.toFixed(1)}%</td>
+                <td>${costStr}</td>
+                <td>${fmtDuration(r.avg_sec)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
       </table>
       </div>
     </section>
@@ -1531,6 +1604,9 @@ function renderArenaHome() {
       categories: { [arenaState.category]: { pass_pct: scoreOf(m, 'ghr'), comp_pct: scoreOf(m, 'ghr') } },
     }));
 
+    const topAhr = [...ahrRows].sort((a, b) => b.pass_pct - a.pass_pct)[0];
+    const topGhr = [...ghrRows].sort((a, b) => b.pass_pct - a.pass_pct)[0];
+
     const catPillsHtml = `
       <div class="ar-cat-strip">
         ${ARENA_CATEGORIES.map((c) => `
@@ -1561,38 +1637,53 @@ function renderArenaHome() {
         `;
       }).join('');
 
-    const tq = arenaState.taskSearch.trim().toLowerCase();
-    const tf = arenaState.taskCondFilter;
-    const filtered150 = BENCHMARK_TASKS_150.filter((t) => {
-      if (tf !== 'ALL' && t.condition !== tf) return false;
-      if (!tq) return true;
-      return (t.id + ' ' + t.title + ' ' + t.area + ' ' + t.role + ' ' + t.request).toLowerCase().includes(tq);
-    });
-
     mainBodyHtml = `
       <div class="ar-section-bar">
         <div>
-          <h2 class="ar-section-title">150 Held-Out Clinical Tasks Leaderboard</h2>
-          <div style="font-size:13px;color:#6e6e73">${esc(catObj.desc)}</div>
+          <h2 class="ar-section-title">Leaderboard</h2>
+          <div style="font-size:13px;color:#6e6e73">Top-ranked frontier models evaluated across 150 held-out clinical tasks on GUI Health Record vs. Agent Health Record</div>
         </div>
         <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
       </div>
       ${catPillsHtml}
 
+      <div class="ar-lb-grid" style="margin-bottom:18px">
+        <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#3b66c4;font-weight:700;text-transform:uppercase">#1 on Agent Health Record</div>
+            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topAhr.name)}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:22px;font-weight:800;color:#2563eb">${topAhr.pass_pct.toFixed(1)}%</div>
+            <div style="font-size:11.5px;color:#6e6e73">${fmtDuration(topAhr.avg_sec)} avg</div>
+          </div>
+        </div>
+        <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#7e3af2;font-weight:700;text-transform:uppercase">#1 on GUI Health Record</div>
+            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topGhr.name)}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:22px;font-weight:800;color:#7e3af2">${topGhr.pass_pct.toFixed(1)}%</div>
+            <div style="font-size:11.5px;color:#6e6e73">${fmtDuration(topGhr.avg_sec)} avg</div>
+          </div>
+        </div>
+      </div>
+
       <div class="ar-lb-grid">
         ${buildLeaderboardCard({
-          title: 'Agent Health Record (AHR)',
+          title: 'Agent Health Record',
           icon: '✳',
-          subtitle: 'Completion score (%) across 150 held-out clinical tasks on Agent Health Record',
+          subtitle: 'Completion score (%) across 150 held-out clinical tasks',
           rows: ahrRows,
           categoryId: arenaState.category,
           metric: 'pass_pct',
           platformKey: 'ahr',
         })}
         ${buildLeaderboardCard({
-          title: 'GUI Health Record (GHR)',
+          title: 'GUI Health Record',
           icon: '🖥️',
-          subtitle: 'Completion score (%) across the exact same 150 held-out tasks on GUI Health Record',
+          subtitle: 'Completion score (%) across the exact same 150 held-out tasks',
           rows: ghrRows,
           categoryId: arenaState.category,
           metric: 'pass_pct',
@@ -1600,11 +1691,11 @@ function renderArenaHome() {
         })}
       </div>
 
-      <div class="ar-lb-card" style="margin-bottom:26px">
+      <div class="ar-lb-card" style="margin-bottom:24px">
         <div class="ar-term-bar">
           <span style="display:inline-flex;align-items:center;gap:8px">
             <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/leaderboard/9-model-paired-scoreboard (2,700 runs)</span>
+            <span>~/leaderboard/9-model-comparison (2,700 paired runs)</span>
           </span>
           <span class="ar-brand-sub">GHR vs. AHR</span>
         </div>
@@ -1616,7 +1707,7 @@ function renderArenaHome() {
                 <th style="text-align:left">MODEL</th>
                 <th>GHR SCORE</th>
                 <th>AHR SCORE</th>
-                <th>SCORE GAIN</th>
+                <th>GAIN</th>
                 <th>GHR TIME</th>
                 <th>AHR TIME</th>
                 <th>SPEEDUP</th>
@@ -1627,114 +1718,61 @@ function renderArenaHome() {
         </div>
       </div>
 
-      <div class="ar-section-bar" style="margin-top:8px">
+      <div class="ar-section-bar">
         <div>
-          <h2 class="ar-section-title">150 Held-Out Clinical Evaluation Tasks</h2>
-          <div style="font-size:13px;color:#6e6e73">50 Administrative Retrieval · 50 Clinical Reasoning · 50 Multi-Step Workflows — click any task to launch live</div>
+          <h3 class="ar-section-title" style="font-size:18px">Explore Platforms, Benchmarks &amp; Tasks</h3>
+          <div style="font-size:13px;color:#6e6e73">Read the full study details, platform documentation, and all 150 held-out evaluation tasks on the project website</div>
         </div>
-        <input type="search" class="ar-search" style="width:240px" id="ar-150-search" placeholder="Filter 150 tasks by title, specialty..." value="${esc(arenaState.taskSearch)}">
       </div>
-      <div class="ar-cat-strip">
-        ${[['ALL', 'All 150'], ['Administrative Retrieval', 'Administrative Retrieval (50)'], ['Clinical Reasoning', 'Clinical Reasoning (50)'], ['Multi-Step Workflows', 'Multi-Step Workflows (50)']].map(([val, lbl]) => `
-          <button type="button" class="ar-btn ${tf === val ? 'dark' : ''}" data-task-cond="${esc(val)}">${esc(lbl)}</button>
-        `).join('')}
-      </div>
-      <div style="font-size:12px;color:#64748b;font-family:ui-monospace,Menlo,monospace;margin-bottom:6px">Showing ${filtered150.length} of 150 held-out clinical tasks</div>
-      <div class="ar-task-gallery">
-        ${filtered150.map((t) => `
-          <div class="ar-task-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-              <span class="ar-brand-sub">${esc(t.id)}</span>
-              <span style="font-size:11px;color:#6e6e73;font-family:ui-monospace,Menlo,monospace">${esc(t.condition)} · ${esc(t.role)}</span>
-            </div>
-            <h4>${esc(t.title)}</h4>
-            <div style="font-size:12px;color:#475467;line-height:1.45">${esc(t.request)}</div>
-            <div style="display:flex;gap:6px;margin-top:auto;padding-top:6px">
-              <button type="button" class="ar-btn" style="height:29px;font-size:11.5px;flex:1;justify-content:center" data-try-task-platform="ghr" data-try-task-prompt="${esc(t.request)}">Try on GUI</button>
-              <button type="button" class="ar-btn dark" style="height:29px;font-size:11.5px;flex:1;justify-content:center" data-try-task-platform="ahr" data-try-task-prompt="${esc(t.request)}">&gt; Try on AHR</button>
-            </div>
-          </div>
-        `).join('')}
+      <div class="ar-info-cards">
+        <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/agent-ehr.html" target="_blank" rel="noopener">
+          <h4>Agent Health Record</h4>
+          <p>Architecture, clinical interfaces, and full benchmark details for Agent Health Record.</p>
+          <span class="ar-info-link">View on project site ↗</span>
+        </a>
+        <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/gui.html" target="_blank" rel="noopener">
+          <h4>GUI Health Record</h4>
+          <p>Overview of the 13 standards-compliant hospital GUI components built on FHIR, HL7, DICOM, and IHE.</p>
+          <span class="ar-info-link">View on project site ↗</span>
+        </a>
+        <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/tasks.html" target="_blank" rel="noopener">
+          <h4>150 Clinical Evaluation Tasks</h4>
+          <p>Browse the complete 150 held-out clinical task gallery spanning administrative retrieval, clinical reasoning, and multi-step workflows.</p>
+          <span class="ar-info-link">Browse all 150 tasks ↗</span>
+        </a>
+        <a class="ar-info-card" href="https://sonalisharma-3.github.io/agenthealthrecord/index.html#overview" target="_blank" rel="noopener">
+          <h4>Study Overview &amp; Demos</h4>
+          <p>Full methodology, side-by-side demos, latency &amp; cost analyses across all nine models.</p>
+          <span class="ar-info-link">Read full overview ↗</span>
+        </a>
       </div>
     `;
   } else {
-    // About view: Real-world accountability, democratized evaluations, and real-time post-deployment surveillance
-    const tf = arenaState.toolFilter.toLowerCase();
-    const df = arenaState.designerFilter;
-    const filteredTools = toolCatalog.filter((t) => (!tf || t.name.toLowerCase().includes(tf) || t.domain.toLowerCase().includes(tf)) && (df === 'all' || t.designerKey === df));
+    // About view — focused strictly on real-world accountability, democratized evaluations, and post-deployment surveillance
     mainBodyHtml = `
-      <div class="ar-lb-card" style="margin-bottom:20px">
+      <div class="ar-lb-card" style="max-width:860px;margin:12px auto 0">
         <div class="ar-term-bar">
           <span style="display:inline-flex;align-items:center;gap:8px">
             <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
             <span>~/healthcare-arena/about</span>
           </span>
-          <span class="ar-brand-sub">Open Clinical Evaluation &amp; Safety Surveillance</span>
         </div>
         <div class="ar-lb-body">
-          <h2 class="ar-hero-title" style="font-size:24px;margin-bottom:10px"><span class="ar-hero-prompt">&gt;</span>About Healthcare Arena</h2>
-          <p style="color:#334155;font-size:14px;margin:0 0 12px">
-            New AI benchmarks are released every day, yet healthcare still lacks standardized, real-world clinical evaluation conditions and transparent accountability. We created <b>Healthcare Arena</b> to move beyond static multiple-choice exams and bring open, reproducible testing to realistic, stateful hospital software — letting anyone inspect how models actually behave across both <b>GUI Health Record</b> and <b>Agent Health Record</b> over identical synthetic patient records, FHIR R4/R5 charts, DICOM imaging, Whole-Slide Digital Pathology, and 12-lead ECGs.
+          <h2 class="ar-hero-title" style="font-size:24px;margin-bottom:12px"><span class="ar-hero-prompt">&gt;</span>About Healthcare Arena</h2>
+          <p style="color:#334155;font-size:14.5px;line-height:1.7;margin:0 0 14px">
+            New AI benchmarks are released every day, yet healthcare still lacks standardized evaluation under real-world clinical conditions and transparent accountability. We created <b>Healthcare Arena</b> to bridge that gap — providing an open, live clinical environment where models and harnesses are tested under realistic hospital workflows rather than static exam questions.
           </p>
-          <ul style="color:#334155;font-size:13.5px;line-height:1.7;padding-left:20px;margin:0 0 16px">
-            <li><b>Democratizing Clinical AI Evaluation:</b> Clinicians, researchers, health systems, and developers can bring their own API key, select any frontier model and agent harness, and test benchmark or custom clinical tasks live in isolated copy-on-write sandboxes — no proprietary gatekeeping or static hidden scores.</li>
-            <li><b>Safety Flagging &amp; Real-Time Post-Deployment Surveillance:</b> Every live run includes a built-in <b>Flag Unsafe Output</b> mechanism so clinicians and evaluators can immediately report hallucinated values, unsafe orders, missed critical findings, or harmful clinical reasoning. Capturing these community-verified failure modes enables something critically missing in medical AI today: <b>real-time post-deployment surveillance and continuous safety monitoring</b>.</li>
-            <li><b>Two Live Clinical Interfaces Over One Synthetic Hospital:</b> Compare <b>GUI Health Record</b> (13-application Hospital Desktop with visual Set-of-Marks &amp; DOM computer-use harnesses) head-to-head against <b>Agent Health Record</b> (78 curated MCP tools consolidated from 146 candidate tools designed by Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra &amp; Claude Fable 5.2).</li>
-          </ul>
+          <p style="color:#334155;font-size:14.5px;line-height:1.7;margin:0 0 14px">
+            By letting anyone enter their own API key, choose their model and harness, and try clinical tasks directly inside <b>GUI Health Record</b> and <b>Agent Health Record</b>, Healthcare Arena <b>democratizes clinical AI evaluation</b> — putting hands-on testing directly into the hands of clinicians, researchers, and health systems.
+          </p>
+          <p style="color:#334155;font-size:14.5px;line-height:1.7;margin:0 0 20px">
+            Every live run also includes a built-in <b>safety flagging</b> feature that allows users to flag tasks and model outputs that are unsafe, inaccurate, or clinically harmful. Capturing these community-identified failure modes enables something critically important for healthcare AI: <b>real-time post-deployment surveillance and continuous safety monitoring</b>.
+          </p>
           <div class="ar-pill-row">
             <button type="button" class="ar-mode-pill gui" data-launch-platform="ghr">GUI Health Record</button>
             <button type="button" class="ar-mode-pill ahr" data-launch-platform="ahr"><span class="caret">&gt;</span> Agent Health Record</button>
           </div>
         </div>
-      </div>
-
-      <div class="ar-lb-card" style="margin-bottom:20px">
-        <div class="ar-term-bar">
-          <span style="display:inline-flex;align-items:center;gap:8px">
-            <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/agent-native/consolidation (146 → 78 tools)</span>
-          </span>
-        </div>
-        <div class="ar-lb-body">
-          <table class="ar-table">
-            <thead>
-              <tr><th>DESIGNER MODEL</th><th>BRIEF</th><th>BUILT</th><th>SELECTED</th><th style="text-align:left;padding-left:14px">SIGNATURE TOOLS</th></tr>
-            </thead>
-            <tbody>
-              ${TOOL_LINEAGE_SUMMARY.map((t) => `
-                <tr>
-                  <td><div class="ar-model-cell">${providerLogoSvg(t.provider, 16)} <span class="ar-model-name">${esc(t.designer)}</span></div></td>
-                  <td>${esc(t.brief)}</td>
-                  <td>${t.built || '—'}</td>
-                  <td class="ar-score-strong">${t.selected}</td>
-                  <td style="text-align:left;padding-left:14px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#334155">${esc(t.highlights)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="ar-section-bar">
-        <h3 class="ar-section-title" style="font-size:18px">78 Agent-Native MCP Tools</h3>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <input type="search" class="ar-search" style="width:220px" id="ar-tool-cat-search" placeholder="Filter 78 tools..." value="${esc(arenaState.toolFilter)}">
-          ${[['all', 'All'], ['opus', 'Opus'], ['neon', 'Neon'], ['astra', 'Astra'], ['fable', 'Fable'], ['combined', 'Combined']].map(([k, lbl]) => `
-            <button type="button" class="ar-btn ${df === k ? 'dark' : ''}" data-designer-filter="${k}">${esc(lbl)}</button>
-          `).join('')}
-        </div>
-      </div>
-      <div class="ar-tools-grid">
-        ${filteredTools.map((t) => `
-          <div class="ar-tool-tile">
-            <h4>${esc(t.name)}</h4>
-            <div style="font-size:12px;color:#52525b;margin-bottom:5px">${esc(t.domain)}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#71717a">
-              <span><b>${esc(t.designer)}</b></span>
-              ${t.absorbedCount ? `<span class="ar-model-tag">+${t.absorbedCount} absorbed</span>` : ''}
-            </div>
-          </div>
-        `).join('')}
       </div>
     `;
   }
@@ -1743,19 +1781,20 @@ function renderArenaHome() {
     <div class="ar-body">
       <aside class="ar-sidebar ${arenaState.sidebarOpen ? '' : 'collapsed'}" style="width:228px;display:flex;flex-direction:column;justify-content:space-between">
         <div>
-          <div class="ar-brand" id="ar-logo-home" style="padding:8px 10px 16px;border-bottom:1px dashed #d8e0ee;margin-bottom:12px;width:100%">
+          <div class="ar-brand" id="ar-logo-home" title="Back to Home" style="padding:8px 10px 16px;border-bottom:1px dashed #d8e0ee;margin-bottom:12px;width:100%">
             <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
             <span class="ar-term-path" style="font-size:11.5px">~/arena</span>
           </div>
           <div style="display:flex;flex-direction:column;gap:4px">
-            <button type="button" class="ar-nav-item ${arenaState.topTab === 'home' ? 'active' : ''}" data-top-tab="home"><span>&gt; Terminal</span></button>
             <button type="button" class="ar-nav-item ${arenaState.topTab === 'about' ? 'active' : ''}" data-top-tab="about"><span>About</span></button>
             <button type="button" class="ar-nav-item ${arenaState.topTab === 'leaderboard' ? 'active' : ''}" data-top-tab="leaderboard"><span>Leaderboard</span></button>
           </div>
         </div>
-        <div style="padding:10px 6px 4px;border-top:1px dashed #d8e0ee;display:flex;flex-direction:column;gap:6px">
-          <button type="button" class="ar-mode-pill gui" style="min-width:0;width:100%;padding:7px 10px;font-size:12px" data-launch-platform="ghr">GUI Health Record</button>
-          <button type="button" class="ar-mode-pill ahr" style="min-width:0;width:100%;padding:7px 10px;font-size:12px" data-launch-platform="ahr"><span class="caret">&gt;</span> Agent Health Record</button>
+        <div class="ar-oss-box">
+          <b>Open Source on GitHub</b>
+          <span>Both platforms are open source — clone the code to run, customize, or self-host your own clinical evaluations.</span>
+          <a class="ar-oss-link" href="https://github.com/sonalisharma-3/GUI-Health-Record" target="_blank" rel="noopener"><span>GUI Health Record</span><span>↗</span></a>
+          <a class="ar-oss-link" href="https://github.com/sonalisharma-3/agent-health-record-v2-dec16" target="_blank" rel="noopener"><span>Agent Health Record</span><span>↗</span></a>
         </div>
       </aside>
       <main class="ar-main">
@@ -1782,27 +1821,8 @@ function renderArenaHome() {
       renderArenaHome();
     });
   }
-  for (const btn of root.querySelectorAll('[data-task-cond]')) {
-    btn.addEventListener('click', () => {
-      arenaState.taskCondFilter = btn.dataset.taskCond;
-      renderArenaHome();
-    });
-  }
-  for (const btn of root.querySelectorAll('[data-try-task-platform]')) {
-    btn.addEventListener('click', () => {
-      arenaState.selectedTaskId = '__custom__';
-      arenaState.customPrompt = btn.dataset.tryTaskPrompt || '';
-      enterPlatform(btn.dataset.tryTaskPlatform);
-    });
-  }
   for (const btn of root.querySelectorAll('[data-launch-platform]')) {
     btn.addEventListener('click', () => enterPlatform(btn.dataset.launchPlatform));
-  }
-  for (const btn of root.querySelectorAll('[data-designer-filter]')) {
-    btn.addEventListener('click', () => {
-      arenaState.designerFilter = btn.dataset.designerFilter;
-      renderArenaHome();
-    });
   }
   const searchEl = root.querySelector('#ar-model-search');
   searchEl?.addEventListener('input', () => {
@@ -1810,22 +1830,6 @@ function renderArenaHome() {
     const pos = searchEl.selectionStart;
     renderArenaHome();
     const next = root.querySelector('#ar-model-search');
-    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
-  });
-  const t150Search = root.querySelector('#ar-150-search');
-  t150Search?.addEventListener('input', () => {
-    arenaState.taskSearch = t150Search.value;
-    const pos = t150Search.selectionStart;
-    renderArenaHome();
-    const next = root.querySelector('#ar-150-search');
-    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
-  });
-  const toolSearchEl = root.querySelector('#ar-tool-cat-search');
-  toolSearchEl?.addEventListener('input', () => {
-    arenaState.toolFilter = toolSearchEl.value;
-    const pos = toolSearchEl.selectionStart;
-    renderArenaHome();
-    const next = root.querySelector('#ar-tool-cat-search');
     if (next) { next.focus(); next.setSelectionRange(pos, pos); }
   });
 }
