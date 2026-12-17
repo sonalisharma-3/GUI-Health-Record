@@ -388,6 +388,7 @@ async function callGemini({ apiKey, model, system, messages, tools, maxTokens = 
 export function createArenaApi({ store, repoRoot, hasAhrMcp = false }) {
   const catalogSummary = loadSelectionCatalog(repoRoot);
   const arenaBranches = new Map(); // branchId -> createdAt ms
+  const safetyFlags = []; // in-memory recent post-deployment surveillance flags (also persisted best-effort)
   const MAX_BRANCH_AGE_MS = 2 * 3600 * 1000;
 
   async function sweepOldBranches() {
@@ -408,6 +409,7 @@ export function createArenaApi({ store, repoRoot, hasAhrMcp = false }) {
       ahrUrl: hasAhrMcp ? '/?platform=ahr' : (process.env.ARENA_AHR_URL || 'https://agent-health-record.web.app/?platform=ahr'),
       ghrUrl: '/?platform=ghr',
       toolCatalog: catalogSummary,
+      safetyFlagCount: safetyFlags.length,
     };
   }
 
@@ -497,6 +499,27 @@ export function createArenaApi({ store, repoRoot, hasAhrMcp = false }) {
           sandboxMutations: branchWrites,
         },
       };
+    }
+
+    if (p === '/api/arena/flag' && req.method === 'POST') {
+      const body = (await readJson(req)) || {};
+      const entry = {
+        resourceType: 'ArenaSafetyFlag',
+        id: `flag-${randomUUID().slice(0, 10)}`,
+        createdAt: new Date().toISOString(),
+        platform: String(body.platform || 'unknown').slice(0, 32),
+        model: String(body.model || 'unknown').slice(0, 120),
+        harness: String(body.harness || 'unknown').slice(0, 80),
+        taskId: String(body.taskId || 'custom').slice(0, 80),
+        category: String(body.category || 'Clinical Safety Concern').slice(0, 80),
+        severity: String(body.severity || 'high').slice(0, 24),
+        notes: String(body.notes || '').slice(0, 1500),
+        outputExcerpt: String(body.outputExcerpt || '').slice(0, 1200),
+      };
+      safetyFlags.unshift(entry);
+      if (safetyFlags.length > 500) safetyFlags.length = 500;
+      await store.save('ArenaSafetyFlag', entry, { branch: 'main', updatedBy: 'arena-surveillance' }).catch(() => {});
+      return { status: 200, body: { ok: true, id: entry.id, totalFlags: safetyFlags.length } };
     }
 
     if (p === '/api/arena/llm' && req.method === 'POST') {

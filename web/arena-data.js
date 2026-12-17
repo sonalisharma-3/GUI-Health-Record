@@ -462,13 +462,24 @@ export const TOOL_LINEAGE_SUMMARY = [
   { id: 'combined', designer: 'Merged / Multi-Model', provider: 'combined', built: 0, selected: 6, brief: 'Synthesized union', highlights: 'agent_context + 5 composite tools uniting complementary model capabilities' },
 ];
 
+// Empirical 9-model x 150-task paired leaderboard matching sonalisharma-3.github.io/agenthealthrecord
+export const LEADERBOARD_SUMMARY_150 = [
+  { rank: 1, id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ghr: 69.9, ahr: 86.9, gain: 17.0, ghrSec: 209.5, ahrSec: 62.3, speedup: 3.4, ghrCost: 0.862, ahrCost: 0.334, adminGhr: 57, adminAhr: 93, clinGhr: 73, clinAhr: 72, multiGhr: 80, multiAhr: 95 },
+  { rank: 2, id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ghr: 71.2, ahr: 85.7, gain: 14.5, ghrSec: 202.6, ahrSec: 28.3, speedup: 7.2, ghrCost: 2.346, ahrCost: 0.304, adminGhr: 58, adminAhr: 91, clinGhr: 68, clinAhr: 77, multiGhr: 87, multiAhr: 89 },
+  { rank: 3, id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ghr: 65.0, ahr: 84.9, gain: 20.0, ghrSec: 193.3, ahrSec: 52.5, speedup: 3.7, ghrCost: 0.380, ahrCost: 0.110, adminGhr: 51, adminAhr: 93, clinGhr: 62, clinAhr: 70, multiGhr: 82, multiAhr: 92 },
+  { rank: 4, id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ghr: 58.2, ahr: 79.9, gain: 21.8, ghrSec: 165.0, ahrSec: 13.1, speedup: 12.6, ghrCost: 0.380, ahrCost: 0.050, adminGhr: 56, adminAhr: 86, clinGhr: 56, clinAhr: 64, multiGhr: 62, multiAhr: 90 },
+  { rank: 5, id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ghr: 39.9, ahr: 79.6, gain: 39.7, ghrSec: 243.2, ahrSec: 30.3, speedup: 8.0, ghrCost: 1.140, ahrCost: 0.280, adminGhr: 22, adminAhr: 86, clinGhr: 48, clinAhr: 63, multiGhr: 50, multiAhr: 90 },
+  { rank: 6, id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ghr: 29.7, ahr: 77.1, gain: 47.4, ghrSec: 520.4, ahrSec: 166.0, speedup: 3.1, ghrCost: 0.920, ahrCost: 0.190, adminGhr: 26, adminAhr: 83, clinGhr: 36, clinAhr: 72, multiGhr: 27, multiAhr: 76 },
+  { rank: 7, id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ghr: 28.3, ahr: 75.1, gain: 46.8, ghrSec: 69.4, ahrSec: 53.1, speedup: 1.3, ghrCost: 0.134, ahrCost: 0.009, adminGhr: 12, adminAhr: 73, clinGhr: 24, clinAhr: 64, multiGhr: 49, multiAhr: 89 },
+  { rank: 8, id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ghr: 35.8, ahr: 63.4, gain: 27.6, ghrSec: 424.1, ahrSec: 109.5, speedup: 3.9, ghrCost: 0.450, ahrCost: 0.090, adminGhr: 23, adminAhr: 58, clinGhr: 31, clinAhr: 66, multiGhr: 53, multiAhr: 66 },
+  { rank: 9, id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ghr: 0.0, ahr: 35.0, gain: 35.0, ghrSec: 606.2, ahrSec: 509.6, speedup: 1.2, ghrCost: 0.640, ahrCost: 0.160, adminGhr: 0, adminAhr: 48, clinGhr: 0, clinAhr: 36, multiGhr: 0, multiAhr: 21 },
+];
+
 export const ARENA_CATEGORIES = [
-  { id: 'OVERALL', label: 'Capability (Overall)', count: 150, group: 'AGENT', desc: 'Aggregate agent performance across all 150 paired held-out clinical tasks.' },
-  { id: 'REASONING', label: 'Clinical Reasoning', count: 53, group: 'AGENT', desc: 'KDIGO AKI/CKD staging, Child-Pugh, MELD, hyperkalemia, sepsis & causal clinical rules.' },
-  { id: 'ADMIN', label: 'EHR & Admin Work', count: 44, group: 'AGENT', desc: 'Longitudinal chart retrieval, MAR medication timing, fluid balance, coding & billing.' },
-  { id: 'ECG', label: '12-Lead ECG & Signal', count: 42, group: 'MULTIMODAL', desc: 'Waveform measurement, rhythm interpretation, QTc/PR intervals & structured ECG sign-out.' },
-  { id: 'CXR', label: 'Radiology & PACS', count: 9, group: 'MULTIMODAL', desc: 'Diagnostic DICOM chest radiograph & CT review, interval change ledger & device localization.' },
-  { id: 'MULTISTEP', label: 'Multi-Step & Write-Back', count: 2, group: 'WORKFLOWS', desc: 'End-to-end care coordination: prior auth appeals, incidental finding orders & portal notes.' },
+  { id: 'OVERALL', label: 'All 150 Tasks', count: 150, group: 'AGENT', desc: 'Overall completion score across all 150 held-out clinical tasks (2,700 paired runs).' },
+  { id: 'ADMIN', label: 'Administrative Retrieval', count: 50, group: 'AGENT', desc: 'Longitudinal EHR retrieval, lab lookups, MAR medication timing & chart reconciliation.' },
+  { id: 'CLINICAL', label: 'Clinical Reasoning', count: 50, group: 'MULTIMODAL', desc: 'Multimodal clinical staging, CXR/CTPA radiology, WSI pathology & causal clinical reasoning.' },
+  { id: 'MULTISTEP', label: 'Multi-Step Workflows', count: 50, group: 'WORKFLOWS', desc: 'Cross-application clinical orders, prior authorization appeals, patient messaging & write-backs.' },
 ];
 
 export const PROVIDERS = [
