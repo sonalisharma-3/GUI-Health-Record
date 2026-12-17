@@ -50,6 +50,13 @@ function derivePatient(doc) {
   return typeof doc._patient === 'string' ? doc._patient : null;
 }
 
+// The clinical time of a stored record (t.body), as a timestamptz or NULL, for the time-machine copy (care_cap).
+const TS = (x) => `(CASE WHEN ${x} ~ '^\\d{4}-\\d{2}-\\d{2}' THEN (${x})::timestamptz END)`;
+const JPATH = (path) => { const k = path.split('.'); return `t.body::jsonb${k.slice(0, -1).map((x) => `->'${x}'`).join('')}->>'${k.at(-1)}'`; };
+const CLINICAL_TIME_SQL = `COALESCE(${['effectiveDateTime', 'effectivePeriod.start', 'authoredOn', 'whenHandedOver', 'whenPrepared', 'performedDateTime', 'performedPeriod.start', 'period.start', 'collection.collectedDateTime', 'recordedDate', 'dateAsserted', 'onsetDateTime', 'started', 'issued', 'date', 'sent']
+  .map((f) => TS(JPATH(f))).join(', ')}, CASE WHEN t.resource_type = 'Condition' THEN ${TS(`(SELECT e.body::jsonb->'period'->>'end' FROM resource_versions e WHERE e.resource_type = 'Encounter' AND e.id = split_part(t.body::jsonb->'encounter'->>'reference', '/', 2) ORDER BY e.version_id DESC LIMIT 1)`)}
+  WHEN t.resource_type = 'MedicationDispense' THEN ${TS(`(SELECT m.body::jsonb->>'authoredOn' FROM resource_versions m WHERE m.resource_type = 'MedicationRequest' AND m.id = split_part(t.body::jsonb->'authorizingPrescription'->0->>'reference', '/', 2) ORDER BY m.version_id DESC LIMIT 1)`)} END)`;
+
 function deriveValidAt(doc) {
   const candidate = doc.effectiveDateTime ?? doc.effectivePeriod?.start ?? doc.issued ?? doc.authoredOn
     ?? doc.onsetDateTime ?? doc.recordedDate ?? doc.date ?? doc.period?.start ?? doc.started ?? doc.start
@@ -157,11 +164,16 @@ function bindStore(db, root, inTransaction) {
     // A time-machine copy (care_cap): what its parents hold is shown only up to that moment in the patient's care.
     // Its own writes, and records with no clinical time of their own (clinical time = recording time), always show.
     const care = chain.find((b) => b.careCap);
-    if (care) { outer.push('(t.branch = ? OR t.valid_at <= ? OR t.valid_at = t.recorded_at)'); outerParams.push(care.id, care.careCap); }
+    if (care && root.adapter.dialect === 'postgres') {
+      // Imported records often keep their filing time as valid time; read their clinical time from the record itself
+      // (a diagnosis takes the end of its stay), so the copy hides everything after the cap. No clinical time: shown.
+      outer.push(`(t.branch = ? OR (t.valid_at <> t.recorded_at AND t.valid_at <= ?) OR (t.valid_at = t.recorded_at AND COALESCE(${CLINICAL_TIME_SQL} <= ?::timestamptz, TRUE)))`);
+      outerParams.push(care.id, care.careCap, care.careCap);
+    } else if (care) { outer.push('(t.branch = ? OR t.valid_at <= ? OR t.valid_at = t.recorded_at)'); outerParams.push(care.id, care.careCap); }
     if (patient) { outer.push('t.patient = ?'); outerParams.push(patient); }
     if (groupKey) { outer.push('t.group_key = ?'); outerParams.push(groupKey); }
     const sql = `SELECT t.seq, t.body FROM (
-        SELECT rv.seq, rv.body, rv.patient, rv.group_key, rv.branch, rv.valid_at, rv.recorded_at,
+        SELECT rv.seq, rv.body, rv.patient, rv.group_key, rv.branch, rv.valid_at, rv.recorded_at, rv.resource_type,
                ROW_NUMBER() OVER (
                  PARTITION BY rv.resource_type, rv.id
                  ORDER BY CASE rv.branch ${depthSql} END ASC, rv.version_id DESC

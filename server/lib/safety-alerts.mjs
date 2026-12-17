@@ -31,8 +31,17 @@ export async function duplicateOrder(tx, doc, branch) {
   const patient = doc.subject.reference;
   const mine = codings(doc);
   if (!mine.length) return null;
+  const occDay = (r) => (r.occurrenceDateTime ? String(r.occurrenceDateTime).slice(0, 10) : null);
+  const myOcc = occDay(doc);
   const existing = (await tx.query(doc.resourceType, { patient }, { branch }))
-    .filter((o) => o.id !== doc.id && OPEN_STATES[doc.resourceType].includes(lifecycleOf(o)) && sameCode(mine, codings(o)));
+    .filter((o) => {
+      if (o.id === doc.id || !OPEN_STATES[doc.resourceType].includes(lifecycleOf(o)) || !sameCode(mine, codings(o))) return false;
+      // Scheduled follow-up orders on a different target date are distinct from same-day/unscheduled orders.
+      const otherOcc = occDay(o);
+      if (myOcc && myOcc !== otherOcc) return false;
+      if (otherOcc && !myOcc) return false;
+      return true;
+    });
   if (!existing.length) return null;
   const first = existing[existing.length - 1];
   const when = first.authoredOn || first._recordedAt;
@@ -60,13 +69,30 @@ function allergenClasses(allergy) {
 export async function allergyConflict(tx, doc, branch) {
   const patient = doc.subject?.reference;
   const rx = (doc.medicationCodeableConcept?.coding || []).filter((c) => c.system === SYSTEMS.rxnorm);
-  if (!patient || !rx.length) return null;
+  const normal = value => (value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const names = concept => [concept?.text, ...(concept?.coding || []).map(c => c.display)].map(normal).filter(Boolean);
+  const requested = names(doc.medicationCodeableConcept);
+  if (!patient || (!rx.length && !requested.length)) return null;
+  const hasToken = (haystack, needle) => {
+    if (!haystack || !needle) return false;
+    if (haystack === needle) return true;
+    if (needle.length < 4) return false;
+    const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^a-z0-9])${esc}(?:$|[^a-z0-9])`).test(haystack);
+  };
+  if (!rx.length) {
+    for (const med of MED_BY_CODE.values()) {
+      const mn = normal(med.name);
+      if (requested.some(r => hasToken(r, mn))) rx.push({ code: med.code });
+    }
+  }
   const medClasses = new Set(rx.flatMap((c) => MED_BY_CODE.get(c.code)?.classes || []));
   const allergies = (await tx.query('AllergyIntolerance', { patient }, { branch }))
     .filter((a) => (a.clinicalStatus?.coding?.[0]?.code ?? 'active') === 'active' && a.verificationStatus?.coding?.[0]?.code !== 'entered-in-error');
   for (const allergy of allergies) {
     const { classes, ingredients } = allergenClasses(allergy);
-    const direct = rx.some((c) => ingredients.has(c.code));
+    const direct = rx.some((c) => ingredients.has(c.code)) ||
+      names(allergy.code).some(name => requested.some(r => hasToken(r, name)));
     const viaClass = [...classes].find((cls) => medClasses.has(cls));
     if (direct || viaClass) {
       const allergen = allergy.code?.coding?.[0]?.display || allergy.code?.text || 'documented allergen';

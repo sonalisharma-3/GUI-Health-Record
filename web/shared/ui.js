@@ -1,3 +1,4 @@
+import { orderPicker } from './order-picker.js';
 // Shared UI helpers. Every interactive element gets a stable data-testid and
 // an aria-label. Rendering depends only on the data passed in.
 import { patientContext } from './context.js';
@@ -97,15 +98,18 @@ export function field({ name, label, type = 'text', options = [], value = '', re
     input.value = value ?? '';
   }
   let datalist = null;
-  if (list) {
+  const searchable = list && (id === 'order-search' || id === 'field-medication');
+  if (searchable) {
+    datalist = orderPicker(input, list, id);
+  } else if (list) {
     datalist = h('datalist', { id: `${id}-list` }, list.map((o) => h('option', { value: o })));
     input.setAttribute('list', `${id}-list`);
   }
   if (required) input.required = true;
   const get = () => (type === 'checkbox' ? input.checked : type === 'number' ? (input.value === '' ? null : Number(input.value)) : input.value.trim());
   const el = h('label', { class: `field${wide || type === 'textarea' ? ' wide' : ''}` },
-    h('span', {}, label, required ? ' *' : ''), input, datalist, dictate ? dictationButton(input, id) : null);
-  return { el, get, set: (v) => { if (type === 'checkbox') input.checked = Boolean(v); else input.value = v ?? ''; }, input, name };
+    h('span', {}, label, required ? ' *' : ''), input, searchable ? null : datalist, dictate ? dictationButton(input, id) : null);
+  return { el: searchable ? h('div', { class: wide ? 'wide' : '' }, el, datalist) : el, get, set: (v) => { if (type === 'checkbox') input.checked = Boolean(v); else input.value = v ?? ''; }, input, name };
 }
 
 /** A dialog built from field specs. onSubmit(values, helpers) may throw to show an error. */
@@ -116,6 +120,7 @@ export function formDialog({ title, fields, submitLabel = 'Save', onSubmit, test
   const extra = h('div', { testid: `${testid}-extra` });
   const values = () => Object.fromEntries(controls.map((c) => [c.name, c.get()]));
   let dirty = false;
+  let submitting = false;
   const form = h('form', { class: 'form', onInput: () => { dirty = true; onChange?.(values(), byName, extra); } }, controls.map((c) => c.el));
   // Leaving a form with changes asks first (task 1.5).
   const discard = (c) => { if (!dirty) { c(); return true; } confirmDialog({ title: 'Discard changes?', message: 'This form has unsaved changes.', confirmLabel: 'Discard', testid: `${testid}-discard` }).then((ok) => { if (ok) c(); }); return false; };
@@ -126,13 +131,14 @@ export function formDialog({ title, fields, submitLabel = 'Save', onSubmit, test
       { label: 'Cancel', testid: `${testid}-cancel`, onClick: (c) => discard(c) },
       { label: submitLabel, kind: 'primary', testid: `${testid}-submit`, onClick: async (c) => {
         error.textContent = '';
-        if (!form.reportValidity()) return;
+        if (submitting || !form.reportValidity()) return;
+        submitting = true;
         try {
           const keepOpen = await onSubmit(values(), { controls: byName, extra, error, close: c });
           if (keepOpen !== false) c();
         } catch (err) {
           error.textContent = err.message || 'Could not save';
-        }
+        } finally { submitting = false; }
       } },
     ],
   });

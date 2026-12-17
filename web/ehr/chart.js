@@ -1,3 +1,4 @@
+import { chartTime } from '/shared/benchmark-view.js';
 // The patient chart: left patient sidebar, tabs, History
 // sub-tabs. Every tab renders from one $everything read at the current view
 // (as-of time and branch), so time travel applies to the whole chart.
@@ -20,7 +21,7 @@ export const CHART_TABS = [
   ['vitals', 'Vitals'], ['notes', 'Notes'], ['orders', 'Orders'], ['encounters', 'Encounters'], ['messages', 'Messages'],
   ['worklist', 'Tasks'], ['mar', 'MAR'], ['flowsheets', 'Flowsheets'], ['io', 'Intake/Output'], ['ecg', 'ECG'], ['coverage', 'Coverage'],
 ];
-const REVIEW = [['encounters', 'Visits'], ['ed', 'Emergency'], ['notes', 'Notes'], ['labs', 'Lab results'], ['imaging', 'Imaging'], ['card', 'Cardiology'], ['meds', 'Medications'], ['admins', 'Administrations'], ['orders', 'Orders'], ['referrals', 'Referrals'], ['media', 'Documents']];
+const REVIEW = [['encounters', 'Visits'], ['ed', 'Emergency'], ['notes', 'Notes'], ['labs', 'Lab results'], ['imaging', 'Imaging'], ['card', 'Cardiology'], ['meds', 'Medications'], ['admins', 'Administrations'], ['orders', 'Orders'], ['procedures', 'Procedures'], ['social', 'Social history'], ['referrals', 'Referrals'], ['media', 'Documents']];
 const DOC_TYPE = 'urn:hospital-desktop:doc-type';
 const isMedia = (d) => (d.type?.coding || []).some((c) => c.system === DOC_TYPE && c.code === 'media') || /^(image\/|application\/pdf)/.test(d.content?.[0]?.attachment?.contentType || '');
 const isAdvanceCarePlan = (d) => (d.type?.coding || []).some((c) => ['42348-3', '75320-2', '81334-5'].includes(c.code)) || /advance (care|directive)|living will/i.test(`${d.type?.text || ''} ${d.description || ''} ${d.type?.coding?.[0]?.display || ''}`);
@@ -133,20 +134,43 @@ async function createWithSafety(resource, depth = 0) {
 // ---------- Chart ----------
 export async function renderChart({ patientId, activity, sub, query, go, render, onLoaded, shell = null }) {
   const [all, cat] = await Promise.all([fhir.everything(patientId), catalog()]);
-  const p = all.find((r) => r.resourceType === 'Patient');
+  const p = all.find((r) => r.resourceType === 'Patient' && r.id === patientId);
   if (p) await loadAges([p]);
   if (!p) throw new Error('Patient not found at this time or on this branch');
   onLoaded?.(p);
-  const D = (type) => all.filter((r) => r.resourceType === type);
+  const byType = new Map();
+  for (const r of all) {
+    if (!byType.has(r.resourceType)) byType.set(r.resourceType, []);
+    byType.get(r.resourceType).push(r);
+  }
+  const D = (type) => (byType.get(type) || []).slice();
   const subject = { reference: `Patient/${p.id}` };
   const author = () => [{ display: identity.display }];
   const base = `#/chart/${p.id}`;
   const done = (message) => { if (message) toast(message); render(); };
-  const now = () => new Date().toISOString();
+  const now = () => new Date(chartTime(view.branch)).toISOString();
 
   const obs = D('Observation');
-  const vitals = obs.filter((o) => hasCat(o, 'vital-signs')).sort(byNewest(when));
+  const obsValue = (o) => {
+    if (!o) return '';
+    if (o.valueQuantity?.value != null) return `${o.valueQuantity.value}${o.valueQuantity.unit ? ` ${o.valueQuantity.unit}` : ''}`;
+    if (o.valueString != null) return String(o.valueString);
+    if (o.valueCodeableConcept) return display(o.valueCodeableConcept);
+    if (o.valueBoolean != null) return String(o.valueBoolean);
+    if (o.valueInteger != null) return String(o.valueInteger);
+    if (o.component?.length) return o.component.map((c) => `${display(c.code)}: ${obsValue(c)}`).join('; ');
+    return '';
+  };
+  // Expand FHIR component vital observations (e.g., 85354-9 Blood Pressure -> 8480-6 SBP & 8462-4 DBP) so vitals grids show them.
+  const rawVitals = obs.filter((o) => hasCat(o, 'vital-signs'));
+  const vitals = rawVitals.flatMap((o) => {
+    if (!o.component?.length) return [o];
+    const parts = o.component.map((c, idx) => ({ ...o, id: `${o.id}-c${idx}`, code: c.code, valueQuantity: c.valueQuantity, valueString: c.valueString, valueCodeableConcept: c.valueCodeableConcept, interpretation: c.interpretation || o.interpretation, component: undefined }));
+    return [o, ...parts];
+  }).sort(byNewest(when));
   const labs = obs.filter((o) => hasCat(o, 'laboratory') && o.status !== 'cancelled');
+  const socialObs = obs.filter((o) => hasCat(o, 'social-history') && o.status !== 'cancelled').sort(byNewest(when));
+  const pastProcedures = D('Procedure').sort(byNewest((pr) => pr.performedDateTime || pr.performedPeriod?.start || when(pr)));
   const allergies = D('AllergyIntolerance');
   const activeAllergies = allergies.filter((a) => active(a) && coding(a.code).code !== NKA_CODE);
   const nka = allergies.some((a) => active(a) && coding(a.code).code === NKA_CODE);
@@ -158,12 +182,12 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
   const encounters = D('Encounter').sort(byNewest(when));
   const criticalOpen = labs.filter((o) => flagged(o, 'critical-unacknowledged'));
   const latestVital = (code) => vitals.find((o) => coding(o.code).code === code);
-  const vq = (o) => (o ? `${o.valueQuantity?.value} ${o.valueQuantity?.unit || ''}` : '—');
+  const vq = (o) => (obsValue(o) || '—');
 
   // ----- Sidebar -----
   const name = p.name?.[0] || {};
   const currentEncounter = encounters.find((e) => ['arrived', 'in-progress'].includes(e.status));
-  const coverageList = D('Coverage').filter((c) => c.status !== 'cancelled' && (!c.period?.end || c.period.end >= fmtDate(new Date())));
+  const coverageList = D('Coverage').filter((c) => c.status !== 'cancelled' && (!c.period?.end || c.period.end >= fmtDate(new Date(now()))));
   // Coverage comes from the chart (FHIR Coverage); when the chart has none, the insurance desk's record is used.
   const memberRow = coverageList.length ? null : (await api.get(`/api/ins/coverage/${p.id}`).catch(() => ({ card: { coverage: [] } }))).card.coverage.map((k) => ({ memberNumber: k.memberId, start: k.start, planName: k.planName }))[0] || null;
   const member = memberRow ? { memberNumber: memberRow.memberNumber, start: memberRow.start, plan: { name: memberRow.planName } } : null;
@@ -190,7 +214,7 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
     h('section', { testid: 'patient-measurements' }, srow('Ht', vq(latestVital('8302-2')), 'patient-height'), srow('Last Wt', vq(latestVital('29463-7')), 'patient-weight'), srow('BMI', vq(latestVital('39156-5')), 'patient-bmi')),
     h('section', {}, h('h3', {}, 'Activity'),
       h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Open orders'), h('span', {}, orders.filter((o) => OPEN_ORDER.includes(lifecycle(o))).length)),
-      h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Results, last 36 h'), h('span', {}, labs.filter((o) => Date.now() - new Date(when(o)) < 36 * 3600000).length))),
+      h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Results, last 36 h'), h('span', {}, labs.filter((o) => new Date(when(o)) <= chartTime(view.branch) && chartTime(view.branch) - new Date(when(o)) < 36 * 3600000).length))),
   );
 
   // ----- Tab bar with time travel -----
@@ -219,36 +243,53 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
 
   // ----- Summary -----
   function summary() {
+    const latestSocial = [];
+    const seenSocial = new Set();
+    for (const o of socialObs) {
+      const k = coding(o.code).code || display(o.code);
+      if (seenSocial.has(k)) continue;
+      seenSocial.add(k);
+      latestSocial.push(o);
+      if (latestSocial.length >= 6) break;
+    }
+    const activeProbList = problems.filter(active);
     return h('div', { class: 'grid3' },
       h('div', { class: 'stack' },
         card('Demographics', kv([['Name', patientName(p)], ['MRN', h('span', { class: 'mono' }, mrn(p))], ['Born', p.birthDate ? h('span', {}, bornSpan(p), age(p) ? ` (${age(p)})` : '') : 'Not on file'], ['Sex', p.gender], ['Phone', p.telecom?.[0]?.value], ['Address', p.address?.[0]?.text]])),
-        card('Recent encounters', encounters.length ? encounters.slice(0, 5).map((e) => h('div', {}, h('a', { href: `${base}/encounters` }, `${fmtDate(when(e))} · ${display(e.class) || e.class?.code}`), ' ', statusBadge(e.status))) : h('p', { class: 'muted' }, 'No encounters'))),
+        card('Recent encounters', encounters.length ? encounters.slice(0, 5).map((e) => h('div', {}, h('a', { href: `${base}/encounters` }, `${fmtDate(when(e))} · ${display(e.class) || e.class?.code}`), ' ', statusBadge(e.status))) : h('p', { class: 'muted' }, 'No encounters')),
+        latestSocial.length ? card('Social history', latestSocial.map((o) => h('div', {}, h('strong', {}, `${display(o.code)}: `), obsValue(o), ' ', h('span', { class: 'muted small' }, fmtDate(when(o)))))) : null),
       h('div', { class: 'stack' },
         card('Latest vitals', vitalsGrid()),
         visible.includes('mar') || nurseView ? nursing.nursingSummary() : null,
-        card('Active problems', problems.filter(active).length ? problems.filter(active).map((c) => h('div', {}, display(c.code), ' ', h('span', { class: 'mono muted' }, coding(c.code).code))) : h('p', { class: 'muted' }, 'No active problems'))),
+        card('Active problems', activeProbList.length ? [...activeProbList.slice(0, 25).map((c) => h('div', {}, display(c.code), ' ', h('span', { class: 'mono muted' }, coding(c.code).code))), ...(activeProbList.length > 25 ? [h('div', { class: 'muted small' }, `… and ${activeProbList.length - 25} more (see Problems tab)`)] : [])] : h('p', { class: 'muted' }, 'No active problems'))),
       h('div', { class: 'stack' },
         card('Allergies', activeAllergies.length ? activeAllergies.map((a) => h('div', {}, display(a.code), ' ', badge(a.criticality || 'unknown', a.criticality === 'high' ? 'danger' : ''), h('span', { class: 'muted' }, ` ${a.reaction?.[0]?.manifestation?.map(display).join(', ') || ''}`))) : h('p', { class: 'muted' }, nka ? 'No known allergies' : 'Not recorded')),
-        card('Current medications', meds.filter((m) => OPEN_MED.includes(lifecycle(m))).length ? meds.filter((m) => OPEN_MED.includes(lifecycle(m))).map((m) => h('div', {}, h('strong', {}, display(m.medicationCodeableConcept)), ' ', statusBadge(lifecycle(m)), h('div', { class: 'muted small' }, m.dosageInstruction?.[0]?.text || ''))) : h('p', { class: 'muted' }, 'No current medications')),
-        card('Recent notes', notes.length ? notes.slice(0, 5).map((n) => h('div', {}, h('a', { href: `${base}/review/notes?id=${n.id}` }, `${fmtDate(when(n))} · ${display(n.type)}`), ' ', statusBadge(lifecycle(n)))) : h('p', { class: 'muted' }, 'No notes'))));
+        card('Current medications', meds.filter((m) => OPEN_MED.includes(lifecycle(m))).length ? meds.filter((m) => OPEN_MED.includes(lifecycle(m))).slice(0, 25).map((m) => h('div', {}, h('strong', {}, display(m.medicationCodeableConcept)), ' ', statusBadge(lifecycle(m)), h('div', { class: 'muted small' }, m.dosageInstruction?.[0]?.text || ''))) : h('p', { class: 'muted' }, 'No current medications')),
+        card('Recent notes', notes.length ? notes.slice(0, 5).map((n) => h('div', {}, h('a', { href: `${base}/review/notes?id=${n.id}` }, `${fmtDate(when(n))} · ${display(n.type)}`), ' ', statusBadge(lifecycle(n)))) : h('p', { class: 'muted' }, 'No notes')),
+        pastProcedures.length ? card('Recent procedures', pastProcedures.slice(0, 5).map((pr) => h('div', {}, `${fmtDate(pr.performedDateTime || pr.performedPeriod?.start || when(pr))} · ${display(pr.code)}`))) : null));
   }
 
   // ----- Problems -----
   function problemsTab() {
     const SEVERITY = { mild: '255604002', moderate: '6736007', severe: '24484000' };
     const add = () => formDialog({ title: 'Add problem', testid: 'problem-form', submitLabel: 'Add problem', fields: [
-      { name: 'problem', label: 'Problem (ICD-10-CM)', required: true, wide: true, list: cat.problems.map((x) => `${x.code} ${x.name}`), placeholder: 'Type a code or name' },
-      { name: 'onset', label: 'Onset date', type: 'date', max: fmtDate(new Date()) }, { name: 'severity', label: 'Severity', type: 'select', options: ['mild', 'moderate', 'severe'], value: 'moderate' },
+      { name: 'problem', label: 'Problem (ICD-10-CM or free text)', required: true, wide: true, list: cat.problems.map((x) => `${x.code} ${x.name}`), placeholder: 'Type a code, diagnosis name, or choose from the list' },
+      { name: 'onset', label: 'Onset date', type: 'date', max: fmtDate(new Date(now())) }, { name: 'severity', label: 'Severity', type: 'select', options: ['mild', 'moderate', 'severe'], value: 'moderate' },
       { name: 'verification', label: 'Verification', type: 'select', options: ['confirmed', 'provisional', 'differential'] },
     ], onSubmit: async (v) => {
-      const item = cat.problems.find((x) => `${x.code} ${x.name}` === v.problem);
-      if (!item) throw new Error('Choose a problem from the list. Free text is not accepted for coded fields.');
+      const raw = String(v.problem || '').trim();
+      if (!raw) throw new Error('Enter a problem or diagnosis.');
+      const low = raw.toLowerCase();
+      const item = cat.problems.find((x) => `${x.code} ${x.name}`.toLowerCase() === low || x.name.toLowerCase() === low || x.code.toLowerCase() === low);
+      const codeObj = item
+        ? { text: item.name, coding: [{ system: cat.systems.icd10, code: item.code, display: item.name }, { system: cat.systems.snomed, code: item.snomed, display: item.name }] }
+        : { text: raw, coding: [{ system: 'urn:hospital-desktop:custom-problem', code: slug(raw), display: raw }] };
       await fhir.create({ resourceType: 'Condition', subject, recordedDate: now(), onsetDateTime: v.onset || undefined,
         category: [{ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-category', code: 'problem-list-item' }] }],
         clinicalStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-clinical', code: 'active' }] },
         verificationStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-ver-status', code: v.verification }] },
         severity: { coding: [{ system: cat.systems.snomed, code: SEVERITY[v.severity], display: v.severity }] },
-        code: { coding: [{ system: cat.systems.icd10, code: item.code, display: item.name }, { system: cat.systems.snomed, code: item.snomed, display: item.name }] } });
+        code: codeObj });
       done('Problem added');
     } });
     const setStatus = (c, code) => btn(code === 'resolved' ? 'Resolve' : 'Inactivate', { small: true, write: true, perm: ['Condition', 'update'], testid: `problem-${code}-${c.id}`, onClick: async () => {
@@ -273,17 +314,20 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
     ];
     const status = (code) => ({ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical', code }] });
     const add = () => formDialog({ title: 'Add allergy', testid: 'allergy-form', submitLabel: 'Add allergy', fields: [
-      { name: 'allergen', label: 'Allergen', required: true, wide: true, list: allergens.map((a) => a.label), placeholder: 'Type to search' },
+      { name: 'allergen', label: 'Allergen', required: true, wide: true, list: allergens.map((a) => a.label), placeholder: 'Type an allergen or choose from the list' },
       { name: 'type', label: 'Type', type: 'select', options: ['allergy', 'intolerance'] }, { name: 'criticality', label: 'Criticality', type: 'select', options: ['low', 'high', 'unable-to-assess'], value: 'high' },
       { name: 'reaction', label: 'Reaction (SNOMED CT)', type: 'select', options: cat.reactions.map((r) => [r.code, r.name]) }, { name: 'severity', label: 'Reaction severity', type: 'select', options: ['mild', 'moderate', 'severe'], value: 'moderate' },
     ], onSubmit: async (v) => {
-      const a = allergens.find((x) => x.label === v.allergen);
-      if (!a) throw new Error('Choose an allergen from the list. Free text is not accepted for coded fields.');
+      const raw = String(v.allergen || '').trim();
+      if (!raw) throw new Error('Enter an allergen.');
+      const low = raw.toLowerCase();
+      const a = allergens.find((x) => x.label.toLowerCase() === low || x.coding.display.toLowerCase() === low)
+        || { category: 'medication', coding: { system: 'urn:hospital-desktop:custom-allergen', code: slug(raw), display: raw } };
       const reaction = cat.reactions.find((r) => r.code === v.reaction);
       for (const old of allergies.filter((x) => active(x) && coding(x.code).code === NKA_CODE)) await fhir.update({ ...old, clinicalStatus: status('inactive') });
       await fhir.create({ resourceType: 'AllergyIntolerance', patient: subject, recordedDate: now(), clinicalStatus: status('active'),
         verificationStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification', code: 'confirmed' }] },
-        type: v.type, category: [a.category], criticality: v.criticality, code: { coding: [a.coding] },
+        type: v.type, category: [a.category], criticality: v.criticality, code: { text: a.coding.display, coding: [a.coding] },
         reaction: [{ manifestation: [{ coding: [{ system: cat.systems.snomed, code: reaction.code, display: reaction.name }] }], severity: v.severity }] });
       done('Allergy added');
     } });
@@ -340,32 +384,79 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
   const byModeExtras = (v) => ({ requester: { display: v.physician }, extension: [{ url: 'urn:hospital-desktop:order-mode', valueCode: v.mode }, { url: 'urn:hospital-desktop:entered-by', valueString: identity.display }] });
   const prescribe = async (byMode = false) => {
       await showAdvisories(p.id, 'prescribe');
-      const sig = (v, m) => (m && v.dose ? `${v.dose} ${v.unit} ${cat.routes[v.route] || v.route} ${cat.frequencies[v.frequency] || v.frequency}${v.prn ? ' as needed' : ''}` : '');
-      const find = (label) => cat.medications.find((m) => `${m.name} (RxNorm ${m.code})` === label);
+      const buildSig = (v) => {
+        const parts = [];
+        if (v.dose !== '' && v.dose != null) parts.push(`${v.dose} ${v.unit || ''}`.trim());
+        if (v.route) parts.push(cat.routes[v.route] || v.route);
+        if (v.frequency) parts.push(cat.frequencies[v.frequency] || v.frequency);
+        if (v.prn) parts.push('as needed');
+        return parts.join(' ').trim();
+      };
+      const find = (label) => {
+        const raw = String(label || '').trim();
+        if (!raw) return null;
+        const low = raw.toLowerCase();
+        return cat.medications.find((m) => `${m.name} (RxNorm ${m.code})`.toLowerCase() === low)
+          || cat.medications.find((m) => m.name.toLowerCase() === low)
+          || null;
+      };
       let last = null;
+      let lastAutoSig = '';
+      let manualAt = null;
       formDialog({ title: byMode ? 'Enter a medication order for co-signature' : 'Prescribe medication', testid: 'prescribe-form', submitLabel: byMode ? 'Enter order' : 'Place order',
         intro: byMode ? 'A verbal, telephone or protocol order goes to the pharmacy verification queue at once and waits in the ordering physician\'s Inbox for a co-signature.' : undefined, fields: [
         ...(byMode ? byModeFields('prescribe') : []),
-        { name: 'medication', label: 'Medication (RxNorm)', required: true, wide: true, list: cat.medications.map((m) => `${m.name} (RxNorm ${m.code})`), placeholder: 'Type to search the formulary' },
-        { name: 'dose', label: 'Dose', type: 'number', step: 'any', min: 0, required: true }, { name: 'unit', label: 'Unit', type: 'select', options: ['mg', 'g', 'mcg', 'units', 'mEq', 'tablet', 'puffs', 'mL'] },
+        { name: 'medication', label: 'Medication (formulary or custom)', required: true, wide: true, list: cat.medications.map((m) => `${m.name} (RxNorm ${m.code})`), placeholder: 'Type any medication name or choose from the formulary' },
+        { name: 'dose', label: 'Dose', type: 'number', step: 'any', min: 0 }, { name: 'unit', label: 'Unit', type: 'select', options: ['mg', 'g', 'mcg', 'IU', 'units', 'mEq', 'tablet', 'capsule', 'puffs', 'mL', 'drop', 'spray', 'patch', 'application', '%', 'suppository', 'vial', 'packet', 'mcg/hr', 'mg/mL'] },
         { name: 'route', label: 'Route', type: 'select', options: Object.keys(cat.routes) }, { name: 'frequency', label: 'Frequency', type: 'select', options: Object.entries(cat.frequencies).map(([k, t]) => [k, `${k} (${t})`]) },
         { name: 'prn', label: 'As needed (PRN)', type: 'checkbox' }, { name: 'priority', label: 'Priority', type: 'select', value: 'routine', options: [['routine', 'Routine'], ['urgent', 'Urgent'], ['stat', 'STAT']], testid: 'prescribe-priority' },
-        { name: 'sig', label: 'Sig (generated)', wide: true, readonly: true },
+        { name: 'sig', label: 'Sig / Instructions (editable)', wide: true, placeholder: 'Auto-filled from dose/route/frequency; edit for duration, taper, or special instructions' },
       ], onChange: (v, c) => {
         const m = find(v.medication);
-        if (m && m !== last) { last = m; c.dose.set(m.dose); c.unit.set(m.unit); c.route.set(m.route); c.frequency.set(m.frequency); v = { ...v, dose: m.dose, unit: m.unit, route: m.route, frequency: m.frequency }; }
-        c.sig.set(sig(v, m));
+        if (!m && last) {
+          last = null;
+          c.dose.set('');
+          v = { ...v, dose: null };
+          c.sig.set('');
+          v.sig = '';
+        }
+        if (m && m !== last) { last = m; v.sig = ''; c.dose.set(m.dose); c.unit.set(m.unit); c.route.set(m.route); c.frequency.set(m.frequency); v = { ...v, dose: m.dose, unit: m.unit, route: m.route, frequency: m.frequency }; }
+        const auto = buildSig(v);
+        if (!v.sig || v.sig === lastAutoSig) {
+          c.sig.set(auto); lastAutoSig = auto; manualAt = null;
+        } else if (manualAt?.text !== v.sig) {
+          manualAt = { text: v.sig, structured: auto };
+        }
       }, onSubmit: async (v) => {
-        const m = find(v.medication);
-        if (!m) throw new Error('Choose a medication from the formulary list. Free text is not accepted.');
+        const raw = String(v.medication || '').trim();
+        if (!raw) throw new Error('Enter a medication name.');
+        if (manualAt && manualAt.structured !== buildSig(v)) throw new Error('The structured dose, route or frequency changed after editing the instructions. Update the instructions or clear them to regenerate.');
+        const m = find(raw);
+        if (!m && !slug(raw)) throw new Error('Enter a medication name including letters or numbers.');
+        if (v.dose != null && v.dose <= 0) throw new Error('Dose must be positive.');
+        if (v.dose == null && (!v.sig || v.sig === lastAutoSig)) throw new Error('Enter a dose or explicit dosing instructions.');
+        if (!m && !await confirmDialog({ title: 'Review custom medication', message: raw + ' is outside the formulary. Automated allergy, interaction and dose checks may be incomplete. Verify the medication and instructions before submitting.', confirmLabel: 'Submit custom medication', testid: 'custom-medication-review' })) return false;
+        const medName = m ? m.name : raw;
+        const medConcept = m
+          ? { text: m.name, coding: [{ system: cat.systems.rxnorm, code: m.code, display: m.name }] }
+          : { text: medName, coding: [{ system: 'urn:hospital-desktop:custom-medication', code: slug(medName), display: medName }] };
+        const sigText = String(v.sig || '').trim() || buildSig(v);
         // Created straight into pending-verification: pharmacy verifies before the order is active (part A.3).
         const byModeExtra = byMode ? byModeExtras(v) : {};
+        const dosage = {
+          text: sigText,
+          asNeededBoolean: v.prn,
+          timing: { code: { text: v.frequency } },
+          route: { text: v.route },
+          ...(v.dose !== '' && v.dose != null ? { doseAndRate: [{ doseQuantity: { value: Number(v.dose), unit: v.unit } }] } : {}),
+        };
         const created = await createWithSafety({ resourceType: 'MedicationRequest', status: 'draft', intent: 'order', subject, authoredOn: now(), requester: { display: identity.display }, priority: v.priority || 'routine',
           ...byModeExtra, extension: [...(byModeExtra.extension || []), { url: 'urn:hospital-desktop:lifecycle', valueCode: 'pending-verification' }],
           ...(currentEncounter ? { encounter: { reference: `Encounter/${currentEncounter.id}` } } : {}),
-          medicationCodeableConcept: { coding: [{ system: cat.systems.rxnorm, code: m.code, display: m.name }] },
-          dosageInstruction: [{ text: sig(v, m), asNeededBoolean: v.prn, timing: { code: { text: v.frequency } }, route: { text: v.route }, doseAndRate: [{ doseQuantity: { value: v.dose, unit: v.unit } }] }] });
-        if (created) done(byMode ? `${m.name} entered as a ${v.mode} order. It waits for pharmacy verification and ${v.physician}'s co-signature.` : `${m.name} ordered. It is now in the pharmacy verification queue.`);
+          medicationCodeableConcept: medConcept,
+          dosageInstruction: [dosage] });
+        if (!created) return false;
+        done(byMode ? `${medName} entered as a ${v.mode} order. It waits for pharmacy verification and ${v.physician}'s co-signature.` : `${medName} ordered. It is now in the pharmacy verification queue.`);
       } });
   };
   const prescribeButtons = () => [
@@ -401,7 +492,7 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
       } });
     };
     const times = [...new Set(vitals.map((o) => when(o)))].sort().reverse().slice(0, 12).reverse();
-    const cell = (v, t) => { const o = vitals.find((x) => coding(x.code).code === v.code && when(x) === t); return h('td', { class: `cell ${o ? interp(o) : ''}`.trim(), style: 'cursor:default' }, o ? o.valueQuantity.value : ''); };
+    const cell = (v, t) => { const o = vitals.find((x) => coding(x.code).code === v.code && when(x) === t); return h('td', { class: `cell ${o ? interp(o) : ''}`.trim(), style: 'cursor:default' }, o ? (o.valueQuantity?.value ?? o.valueString ?? o.valueCodeableConcept?.text ?? (o.component?.length ? o.component.map((c) => c.valueQuantity?.value ?? '—').join('/') : '—')) : ''); };
     const flow = times.length ? h('div', { class: 'tablewrap' }, h('table', { class: 'flow', testid: 'vitals-flowsheet' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Vital'), times.map((t, i) => { const set = vitals.filter((o) => when(o) === t); const out = set.every((o) => flagged(o, 'released'));
         return h('th', { class: 'num' }, fmtDateTime(t), h('div', {}, out ? badge('In Patient Portal', 'accent') : null, ' ', btn(out ? 'Hide' : 'Release', { small: true, write: true, perm: ['Observation', '$release'], testid: `vitals-${out ? 'hide' : 'release'}-${times.length - 1 - i}`, title: `${out ? 'Hide this set from' : 'Release this set to'} the portal`, onClick: async () => { for (const o of set) if (flagged(o, 'released') === out) await fhir.release(o, !out); done(out ? 'Vitals hidden from the Patient Portal' : 'Vitals released to the Patient Portal'); } }))); }))),
@@ -413,12 +504,14 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
   const SOAP = 'Subjective:\n\n\nObjective:\n\n\nAssessment:\n\n\nPlan:\n';
   function noteDialog({ note, parent, template } = {}) {
     const noteTypes = nurseView ? cat.noteTypes.filter((t) => t.nursing) : cat.noteTypes;
-    formDialog({ title: parent ? 'Addendum' : note ? 'Edit draft note' : 'New note', testid: 'note-form', wide: true, submitLabel: 'Save draft',
+    const canSign = canWrite('DocumentReference', 'sign');
+    formDialog({ title: parent ? 'Addendum' : note ? 'Edit draft note' : 'New note', testid: 'note-form', wide: true, submitLabel: 'Save note',
       intro: parent ? `Addendum to ${display(parent.type)} of ${fmtDateTime(when(parent))}. The signed note itself cannot be changed.` : null,
       fields: [
         parent ? null : { name: 'type', label: 'Note type (LOINC)', type: 'select', options: noteTypes.map((t) => [t.code, `${t.name} (${t.code})`]), value: note ? coding(note.type).code : template === 'sbar' || nurseView ? '34746-8' : '11506-3' },
         parent ? null : { name: 'title', label: 'Title', value: note?.description || (template === 'sbar' ? 'Shift handover' : '') },
         { name: 'text', label: 'Note', type: 'textarea', rows: 16, required: true, dictate: true, value: note ? noteText(note) : parent ? '' : template === 'sbar' ? SBAR : SOAP },
+        canSign ? { name: 'signNow', label: 'Sign and finalise immediately', type: 'checkbox', value: false, testid: 'note-sign-now' } : null,
       ], onSubmit: async (v) => {
         const type = cat.noteTypes.find((t) => t.code === (parent ? coding(parent.type).code : v.type));
         const body = { ...(note || { resourceType: 'DocumentReference', status: 'current', docStatus: 'preliminary', subject, date: now(), author: author() }),
@@ -426,8 +519,18 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
           ...(currentEncounter && !note ? { context: { encounter: [{ reference: `Encounter/${currentEncounter.id}` }] } } : {}),
           ...(parent ? { relatesTo: [{ code: 'appends', target: { reference: `DocumentReference/${parent.id}` } }] } : {}),
           content: [{ attachment: { contentType: 'text/plain', data: encodeText(v.text) } }] };
-        if (note) await fhir.update(body); else await fhir.create(body);
-        done('Draft saved. Sign it to finalise.');
+        const saved = note ? await fhir.update(body) : await fhir.create(body);
+        if (v.signNow && canSign) {
+          try {
+            await fhir.transition(saved, 'final');
+          } catch (error) {
+            note = saved;
+            throw new Error('Draft saved. Signature not confirmed. Check the chart before retrying. ' + error.message);
+          }
+          done('Note saved and signed');
+        } else {
+          done('Draft saved. Sign it to finalise.');
+        }
       } });
   }
   const signNote = async (n) => {
@@ -501,37 +604,97 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
     done('Results signed as final');
   }
   const orderDetail = (o) => openDialog({ title: display(o.code), testid: 'order-detail', wide: true, body: [
-    h('h3', {}, 'Order details'), kv([['Priority', (o.priority || 'routine').toUpperCase()], ['Status', statusBadge(lifecycle(o))], ['Category', o.category?.[0]?.coding?.[0]?.code], ['Code', h('span', { class: 'mono' }, `LOINC ${coding(o.code).code}`)]]),
+    h('h3', {}, 'Order details'), kv([['Priority', (o.priority || 'routine').toUpperCase()], ['Status', statusBadge(lifecycle(o))], ['Category', o.category?.[0]?.coding?.[0]?.code], ['Code', h('span', { class: 'mono' }, `${coding(o.code).code || ''}`)], ...(o.occurrenceDateTime ? [['Scheduled for', fmtDate(o.occurrenceDateTime)]] : [])]),
     h('h3', { style: 'margin-top:0.875rem' }, `Ordered on ${fmtDateTime(o.authoredOn)}`), kv([['Ordering provider', o.requester?.display], ['Reason for exam', o.reasonCode?.[0]?.text], ['Status reason', ext(o, 'urn:hospital-desktop:status-reason')], ['Duplicate override', ext(o, 'urn:hospital-desktop:duplicate-override-reason')]]),
     h('h3', { style: 'margin-top:0.875rem' }, 'Results'), table({ testid: 'order-results', rows: resultsFor(o), empty: hasCat(o, 'imaging') ? 'Imaging reports arrive from PACS.' : 'No results entered yet', columns: [
       { label: 'Test', render: (r) => display(r.code) }, { label: 'Value', cls: 'num', render: (r) => `${r.valueQuantity?.value} ${r.valueQuantity?.unit || ''}` }, { label: 'Flag', render: (r) => (interp(r) && interp(r) !== 'N' ? badge(interp(r), interp(r).length === 2 ? 'solid-danger' : 'danger') : '') }, { label: 'Status', render: (r) => statusBadge(r.status) },
     ] }),
   ], actions: [{ label: 'Close', onClick: (c) => c() }] });
+  const bookPatientAppointment = () => formDialog({
+    title: 'Book follow-up appointment', testid: 'booking-form', submitLabel: 'Book',
+    fields: [
+      { name: 'type', label: 'Appointment type', type: 'select', options: ['Follow-up', 'Office visit', 'New patient', 'Procedure', 'Telephone visit', 'Imaging'], value: 'Follow-up' },
+      { name: 'start', label: 'Date and time', type: 'datetime-local', required: true, value: toLocalInput(new Date(chartTime(view.branch) + 7 * 86400000)) },
+      { name: 'duration', label: 'Duration (minutes)', type: 'select', options: [15, 30, 45, 60, 90], value: 30 },
+      { name: 'provider', label: 'Provider / Specialty', value: identity.display, required: true },
+      { name: 'location', label: 'Location', value: 'Outpatient Clinic' },
+      { name: 'reason', label: 'Reason for visit', wide: true, placeholder: 'e.g. Blood pressure follow-up, lab review, specialty consult' },
+    ],
+    onSubmit: async (v) => {
+      const begin = new Date(v.start);
+      await fhir.create({
+        resourceType: 'Appointment', status: 'booked',
+        appointmentType: { text: v.type }, description: v.reason || v.type,
+        start: begin.toISOString(), end: new Date(begin.getTime() + Number(v.duration) * 60000).toISOString(),
+        minutesDuration: Number(v.duration),
+        participant: [
+          { actor: { reference: `Patient/${p.id}` }, status: 'accepted' },
+          { type: [{ text: 'provider' }], actor: { display: v.provider }, status: 'accepted' },
+          { type: [{ text: 'location' }], actor: { display: v.location }, status: 'accepted' },
+        ],
+      });
+      done('Appointment booked');
+    },
+  });
   function ordersTab() {
+    const codeTag = (x) => (x.system === cat.systems.cpt ? `CPT ${x.code}` : x.system === cat.systems.localOrder ? x.code : `LOINC ${x.code}`);
     const items = [
-      ...cat.panels.map((x) => ({ label: `${x.name} · LOINC ${x.code}`, code: x.code, display: x.name, category: 'laboratory' })),
-      ...cat.labs.map((x) => ({ label: `${x.name} · LOINC ${x.code}`, code: x.code, display: x.name, category: 'laboratory' })),
-      ...cat.imaging.map((x) => ({ label: `${x.name} (${x.modality}) · LOINC ${x.code}`, code: x.code, display: x.name, category: 'imaging', modality: x.modality, bodySite: x.bodySite })),
-      ...(cat.pathology || []).map((x) => ({ label: `${x.name} (pathology) · LOINC ${x.code}`, code: x.code, display: x.name, category: 'pathology' })),
-      ...(cat.procedures || []).map((x) => ({ label: `${x.name} · LOINC ${x.code}`, code: x.code, display: x.name, category: x.category })),
+      ...cat.panels.map((x) => ({ label: `${x.name} · ${codeTag(x)}`, code: x.code, system: x.system || cat.systems.loinc, display: x.name, category: 'laboratory' })),
+      ...cat.labs.map((x) => ({ label: `${x.name} · ${codeTag(x)}`, code: x.code, system: x.system || cat.systems.loinc, display: x.name, category: 'laboratory' })),
+      ...cat.imaging.map((x) => ({ label: `${x.name} (${x.modality}) · ${codeTag(x)}`, code: x.code, system: x.system || cat.systems.loinc, display: x.name, category: 'imaging', modality: x.modality, bodySite: x.bodySite })),
+      ...(cat.pathology || []).map((x) => ({ label: `${x.name} (pathology) · ${codeTag(x)}`, code: x.code, system: x.system || cat.systems.loinc, display: x.name, category: 'pathology' })),
+      ...(cat.procedures || []).map((x) => ({ label: `${x.name} · ${codeTag(x)}`, code: x.code, system: x.system || cat.systems.localOrder, display: x.name, category: x.category })),
     ];
-    const pick = field({ name: 'order', label: 'Place orders: lab test, panel, imaging or ECG', list: items.map((i) => i.label), placeholder: 'Type to search the catalogue', testid: 'order-search', wide: true });
+    const inferCategory = (text, chosen) => {
+      if (chosen && chosen !== 'auto') return chosen;
+      if (/\b(referral|consult|evaluation|specialist|clinic)\b/i.test(text)) return 'referral';
+      if (/\b(biopsy|pathology|cytology|histopath|immunofluorescence)\b/i.test(text)) return 'pathology';
+      if (/\b(ct|cta|hrct|ldct|mri|mr\b|mra|mrcp|xr|x-?ray|ultrasound|\bus\b|doppler|duplex|dxa|dexa|pet|mammogram|echo|echocardiogram|elastography|fibroscan|radiograph|tomograph)\b/i.test(text)) return 'imaging';
+      if (/\b(ecg|ekg|holter|zio|colonoscopy|egd|endoscopy|spirometry|pft|audiogram|polysomnography|sleep study|emg|eeg|phlebotomy|admission|telemetry)\b/i.test(text)) return 'procedure';
+      return 'laboratory';
+    };
+    const resolveOrder = (rawInput, chosenCat) => {
+      const raw = String(rawInput || '').trim();
+      if (!raw) return null;
+      const low = raw.toLowerCase();
+      const matched = items.find((i) => i.label.toLowerCase() === low)
+        || items.find((i) => i.display.toLowerCase() === low)
+        || items.find((i) => i.code.toLowerCase() === low);
+      if (matched) return chosenCat && chosenCat !== 'auto' ? { ...matched, category: chosenCat } : matched;
+      return { code: slug(raw), display: raw, category: inferCategory(raw, chosenCat), custom: true };
+    };
+    const pick = field({ name: 'order', label: 'Place orders: lab test, panel, imaging, procedure, or referral', list: items.map((i) => i.label), placeholder: 'Type any order name or choose from the catalogue', testid: 'order-search', wide: true });
+    const category = field({ name: 'category', label: 'Order category', type: 'select', value: 'auto', options: [['auto', 'Auto-detect'], ['laboratory', 'Laboratory'], ['imaging', 'Imaging'], ['procedure', 'Procedure'], ['referral', 'Referral / Consult'], ['pathology', 'Pathology']], testid: 'order-category' });
+    const occurrence = field({ name: 'occurrence', label: 'Scheduled / target date (optional)', type: 'date', testid: 'order-occurrence' });
     // CDS order-select when an item is chosen (part C.2).
     // The browser fires a second native change when the card dialog takes focus; one selection fires order-select once.
     let lastPick = null;
-    pick.input.addEventListener('change', () => { const item = items.find((i) => i.label === pick.get()); if (item && item.label === lastPick) return; lastPick = item?.label ?? null; if (item) cdsOrderSelect(p.id, { resourceType: 'ServiceRequest', status: 'draft', intent: 'order', subject, category: [{ coding: [{ system: 'urn:hospital-desktop:order-category', code: item.category }] }], code: { coding: [{ system: cat.systems.loinc, code: item.code, display: item.display }] } }); });
+    pick.input.addEventListener('change', () => { const item = items.find((i) => i.label === pick.get()); if (item && item.label === lastPick) return; lastPick = item?.label ?? null; if (item) cdsOrderSelect(p.id, { resourceType: 'ServiceRequest', status: 'draft', intent: 'order', subject, category: [{ coding: [{ system: 'urn:hospital-desktop:order-category', code: item.category }] }], code: { text: item.display, coding: [{ system: item.system || cat.systems.loinc, code: item.code, display: item.display }] } }); });
     const priority = field({ name: 'priority', label: 'Priority', type: 'select', options: [['routine', 'Routine'], ['urgent', 'Urgent'], ['stat', 'STAT']], testid: 'order-priority' });
-    const reason = field({ name: 'reason', label: 'Reason for exam', testid: 'order-reason', wide: true });
+    const reason = field({ name: 'reason', label: 'Reason for exam / clinical notes', testid: 'order-reason', wide: true });
     const byMode = orderModeRequired('ServiceRequest');
     const modeFields = byMode ? byModeFields('order').map(field) : [];
+    let placing = false;
     const place = async (item) => {
+      if (placing) return;
+      placing = true;
+      try { await submitOrder(item); } finally { placing = false; }
+    };
+    const submitOrder = async (item) => {
+      if (!item.code) throw new Error('Enter an order including letters or numbers.');
       await showAdvisories(p.id, 'order');
       const modeValues = Object.fromEntries(modeFields.map((f) => [f.name, f.get()]));
       if (byMode && !modeValues.physician) throw new Error('Name the ordering physician for a verbal, telephone or protocol order');
+      const occVal = occurrence.get();
+      const occIso = occVal ? new Date(`${occVal}T12:00:00Z`).toISOString() : undefined;
+      const codeObj = item.custom
+        ? { text: item.display, coding: [{ system: 'urn:hospital-desktop:custom-order', code: item.code, display: item.display }] }
+        : { text: item.display, coding: [{ system: item.system || cat.systems.loinc, code: item.code, display: item.display }] };
       const created = await createWithSafety({ resourceType: 'ServiceRequest', status: 'active', intent: 'order', subject, authoredOn: now(), priority: priority.get(), requester: { display: identity.display },
+        ...(occIso ? { occurrenceDateTime: occIso } : {}),
         ...(byMode ? byModeExtras(modeValues) : {}),
         ...(currentEncounter ? { encounter: { reference: `Encounter/${currentEncounter.id}` } } : {}),
-        category: [{ coding: [{ system: 'urn:hospital-desktop:order-category', code: item.category }] }], code: { coding: [{ system: cat.systems.loinc, code: item.code, display: item.display }] },
+        category: [{ coding: [{ system: 'urn:hospital-desktop:order-category', code: item.category }] }], code: codeObj,
         ...(item.modality ? { bodySite: [{ text: item.bodySite }], orderDetail: [{ coding: [{ system: 'http://dicom.nema.org/resources/ontology/DCM', code: item.modality }] }] } : {}),
         ...(reason.get() ? { reasonCode: [{ text: reason.get() }] } : {}) });
       if (created) done(byMode ? `Entered for co-signature: ${item.display}` : `Ordered: ${item.display}`);
@@ -539,11 +702,16 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
     const canOrder = canWrite('ServiceRequest', 'create', { orderMode: byMode });
     const entry = h('div', { class: 'card', testid: 'order-entry' }, h('h3', {}, byMode ? 'New order for co-signature' : 'New order'),
       byMode ? h('p', { class: 'muted small', testid: 'order-by-mode-note' }, 'Verbal, telephone and protocol orders are active at once and wait in the ordering physician\'s Inbox for a co-signature.') : null,
-      h('div', { class: 'form' }, pick.el, priority.el, h('div', {}), reason.el, ...modeFields.map((f) => f.el)),
-      h('div', { class: 'toolbar', style: 'margin-top:0.75rem' }, btn(byMode ? 'Enter order' : 'Sign order', { kind: 'primary', write: true, ...(canOrder ? {} : { perm: ['ServiceRequest', 'create'] }), testid: 'order-sign', onClick: async () => { const item = items.find((i) => i.label === pick.get()); if (!item) throw new Error('Choose an order from the catalogue list'); await place(item); } }),
+      h('div', { class: 'form' }, pick.el, category.el, btn('New referral', { small: true, testid: 'order-referral', onClick: () => {
+        category.set('referral');
+        pick.input.placeholder = 'Enter specialty and referral type';
+        pick.input.focus();
+      } }), priority.el, occurrence.el, reason.el, ...modeFields.map((f) => f.el)),
+      h('div', { class: 'toolbar', style: 'margin-top:0.75rem' }, btn(byMode ? 'Enter order' : 'Sign order', { kind: 'primary', write: true, ...(canOrder ? {} : { perm: ['ServiceRequest', 'create'] }), testid: 'order-sign', onClick: async () => { const item = resolveOrder(pick.get(), category.get()); if (!item) throw new Error('Enter an order name or choose from the catalogue list'); await place(item); } }),
         h('span', { class: 'muted small' }, 'Panel templates:'), cat.panels.map((x) => btn(x.short, { small: true, write: true, ...(canOrder ? {} : { perm: ['ServiceRequest', 'create'] }), testid: `order-panel-${x.short.toLowerCase()}`, onClick: () => place(items.find((i) => i.code === x.code)) }))),
       // Medication orders are orders too: the same controls as the Medications tab, so a role without that tab (the nurse) still reaches them.
       h('div', { class: 'toolbar', style: 'margin-top:0.75rem' }, h('span', { class: 'muted small' }, 'Medications:'), prescribeButtons(),
+        btn('Book follow-up', { small: true, write: true, perm: ['Appointment', 'create'], testid: 'order-book-appointment', onClick: bookPatientAppointment }),
         btn('New care task', { small: true, write: true, perm: ['Task', 'create'], testid: 'order-new-task', onClick: () => formDialog({ title: 'New care coordination task', testid: 'care-task-form', submitLabel: 'Create task', fields: [
           { name: 'description', label: 'Task description', required: true, wide: true, placeholder: 'Follow-up, referral, or care coordination action' },
           { name: 'owner', label: 'Assigned to (owner)', placeholder: 'e.g. Primary care / Endocrinology / Care coordinator' },
@@ -556,7 +724,7 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
       return h('div', { class: 'card', testid: `order-${o.id}` }, h('div', { class: 'toolbar', style: 'margin:0' },
         h('div', { class: 'grow' }, h('strong', {}, display(o.code)), ' ', badge((o.priority || 'routine').toUpperCase(), o.priority === 'stat' ? 'solid-danger' : o.priority === 'urgent' ? 'warn' : 'info'), ' ', statusBadge(lifecycle(o)),
           ext(o, 'urn:hospital-desktop:order-mode') ? [' ', badge(`${ext(o, 'urn:hospital-desktop:order-mode')} order${(o.extension || []).some((e) => e.url === 'urn:hospital-desktop:pending-cosign' && e.valueBoolean === true) ? ', needs co-signature' : ''}`, 'warn', `order-mode-${o.id}`)] : null,
-          h('div', { class: 'muted small' }, `Ordered ${fmtDateTime(o.authoredOn)} by ${o.requester?.display || ''}${o.reasonCode?.[0]?.text ? ` · ${o.reasonCode[0].text}` : ''}${lab ? ` · ${res.length} result${res.length === 1 ? '' : 's'}${prelim ? `, ${prelim} preliminary` : ''}` : ' · report arrives from PACS'}`)),
+          h('div', { class: 'muted small' }, `Ordered ${fmtDateTime(o.authoredOn)} by ${o.requester?.display || ''}${o.occurrenceDateTime ? ` · Scheduled ${fmtDate(o.occurrenceDateTime)}` : ''}${o.reasonCode?.[0]?.text ? ` · ${o.reasonCode[0].text}` : ''}${lab ? ` · ${res.length} result${res.length === 1 ? '' : 's'}${prelim ? `, ${prelim} preliminary` : ''}` : ''}`)),
         btn('Details', { small: true, testid: `order-details-${o.id}`, onClick: () => orderDetail(o) }),
         nurseView && ['active', 'results-received'].includes(lifecycle(o)) && !ext(o, 'urn:hospital-desktop:nurse-acknowledged') ? btn('Acknowledge', { small: true, write: true, perm: ['ServiceRequest', 'update'], kind: 'primary', testid: `order-ack-${o.id}`, onClick: async () => { await api.post(`/api/nursing/orders/${o.id}/acknowledge`, {}); done('Order acknowledged'); } }) : null,
         ext(o, 'urn:hospital-desktop:nurse-acknowledged') ? badge('Acknowledged', 'ok', `order-acked-${o.id}`) : null,
@@ -606,7 +774,16 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
         type: [{ text: v.type }], ...(v.reason ? { reasonCode: [{ text: v.reason }] } : {}), location: [{ location: { display: v.location } }], participant: [{ individual: { display: v.attending } }] });
       done('Encounter created');
     } });
-    return [h('div', { class: 'toolbar' }, h('h2', { class: 'grow' }, 'Encounters'), btn('New encounter', { kind: 'primary', write: true, perm: ['Encounter', 'create'], testid: 'encounter-new', onClick: add })), encTable('encounters-table')];
+    const appts = D('Appointment').sort((a, b) => String(b.start || '').localeCompare(String(a.start || '')));
+    return [h('div', { class: 'toolbar' }, h('h2', { class: 'grow' }, 'Encounters'),
+      btn('Book appointment', { write: true, perm: ['Appointment', 'create'], testid: 'encounter-book-appointment', onClick: bookPatientAppointment }),
+      btn('New encounter', { kind: 'primary', write: true, perm: ['Encounter', 'create'], testid: 'encounter-new', onClick: add })),
+    encTable('encounters-table'),
+    ...(appts.length ? [h('h3', { style: 'margin-top:1.25rem' }, 'Scheduled appointments'), table({ testid: 'appointments-table', rows: appts, empty: 'No appointments', columns: [
+      { label: 'When', render: (a) => fmtDateTime(a.start) }, { label: 'Type', render: (a) => a.appointmentType?.text || 'Appointment' },
+      { label: 'Provider', render: (a) => (a.participant || []).find((x) => x.type?.[0]?.text === 'provider')?.actor?.display || '' },
+      { label: 'Reason', render: (a) => a.description || '' }, { label: 'Status', render: (a) => statusBadge(a.status) },
+    ] })] : [])];
   }
 
   // ----- Portal and messages -----
@@ -659,7 +836,7 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
         fields: [{ name: 'value', label: `Corrected value (${o.valueQuantity?.unit || ''})`, type: 'number', step: 'any', required: true, value: o.valueQuantity?.value }],
         onSubmit: async (v) => { const fixed = await fhir.update({ ...o, status: 'corrected', valueQuantity: { ...o.valueQuantity, value: v.value } }); document.querySelector('dialog[data-testid="lab-dialog"]')?.remove(); if (flagged(fixed, 'critical-unacknowledged')) await acknowledgePrompt([fixed]); done('Result corrected'); } });
       openDialog({ title: display(o.code), testid: 'lab-dialog', wide: true, body: [
-        kv([['Value', h('strong', { testid: 'lab-value' }, `${o.valueQuantity?.value} ${o.valueQuantity?.unit || ''}`)], ['Reference range', range ? `${range.low?.value ?? ''} – ${range.high?.value ?? ''} ${range.high?.unit || range.low?.unit || ''}` : ''],
+        kv([['Value', h('strong', { testid: 'lab-value' }, obsValue(o) || '—')], ['Reference range', range ? `${range.low?.value ?? ''} – ${range.high?.value ?? ''} ${range.high?.unit || range.low?.unit || ''}` : ''],
           ['Interpretation', interp(o) ? badge(interp(o), interp(o) === 'N' ? 'ok' : interp(o).length === 2 ? 'solid-danger' : 'danger') : ''], ['Status', [statusBadge(o.status), o.status === 'corrected' ? [' ', badge('Corrected', 'warn', 'lab-corrected-badge')] : null]],
           ['Collected', fmtDateTime(when(o))], ['LOINC', h('span', { class: 'mono' }, coding(o.code).code)], ['Patient Portal', flagged(o, 'released') ? badge('Released', 'accent') : 'Not released'],
           ['Critical result', flagged(o, 'critical-unacknowledged') ? badge('Needs acknowledgment', 'solid-danger') : flagged(o, 'acknowledged') ? 'Acknowledged' : null]]),
@@ -690,8 +867,8 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
       body.append(h('tr', { testid: `lab-row-${code}` }, h('th', { class: 'rowlabel' }, spec?.name || display(any.code)), h('td', { class: 'muted small' }, spec ? `${spec.low ?? ''}–${spec.high ?? ''} ${spec.unit}` : ''),
         times.map((t) => { const o = labs.find((x) => coding(x.code).code === code && when(x) === t); if (!o) return h('td', {});
           const mark = { H: ' ▲', L: ' ▼', HH: ' ▲!', LL: ' ▼!' }[interp(o)] || '';
-          return h('td', { class: `cell ${interp(o)}`, testid: `lab-cell-${o.id}`, tabindex: 0, role: 'button', 'aria-label': `${display(o.code)} ${o.valueQuantity?.value} ${fmtDateTime(t)}`, onClick: () => labDialog(o), onKeydown: (e) => { if (e.key === 'Enter') labDialog(o); } },
-            `${o.valueQuantity?.value}${mark}`, o.status === 'preliminary' ? h('span', { class: 'muted small' }, ' prelim') : null, o.status === 'corrected' ? [' ', badge('Corrected', 'warn', `corrected-${o.id}`)] : null, flagged(o, 'released') ? h('span', { class: 'muted small', title: 'Released to the Patient Portal' }, ' ☺') : null); })));
+          return h('td', { class: `cell ${interp(o)}`, testid: `lab-cell-${o.id}`, tabindex: 0, role: 'button', 'aria-label': `${display(o.code)} ${obsValue(o)} ${fmtDateTime(t)}`, onClick: () => labDialog(o), onKeydown: (e) => { if (e.key === 'Enter') labDialog(o); } },
+            `${obsValue(o)}${mark}`, o.status === 'preliminary' ? h('span', { class: 'muted small' }, ' prelim') : null, o.status === 'corrected' ? [' ', badge('Corrected', 'warn', `corrected-${o.id}`)] : null, flagged(o, 'released') ? h('span', { class: 'muted small', title: 'Released to the Patient Portal' }, ' ☺') : null); })));
     }
     return h('div', { class: 'tablewrap' }, h('table', { class: 'flow', testid: 'labs-grid' }, h('thead', {}, h('tr', {}, h('th', {}, 'Test'), h('th', {}, 'Reference'), times.map((t) => h('th', { class: 'num' }, fmtDateTime(t))))), body));
   }
@@ -734,9 +911,21 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
       ...reports.filter(isEcho).map((r) => ({ id: r.id, when: r.issued || r.effectiveDateTime, type: 'Echo report', with: r.resultsInterpreter?.[0]?.display || '', description: display(r.code) || 'Echocardiogram', badge: statusChip(r.status), complaint: '', discharge: '', tags: tagsOf(me(r.resultsInterpreter?.[0]?.display) && 'me', 'ancillary'),
         preview: pane(display(r.code) || 'Echocardiogram', [['Status', statusBadge(r.status)], ['Read by', r.resultsInterpreter?.[0]?.display], ['Issued', fmtDateTime(r.issued)]], h('div', { class: 'note-body' }, reportText(r) || 'No report text')) }))];
     } else if (current === 'labs') {
-      rows = labs.map((o) => ({ id: o.id, when: when(o), type: 'Lab', with: o.performer?.[0]?.display || '', description: `${display(o.code)}: ${o.valueQuantity?.value ?? o.valueString ?? ''} ${o.valueQuantity?.unit || ''}`.trim(), badge: interp(o) && interp(o) !== 'N' ? badge(interp(o), interp(o).length === 2 ? 'solid-danger' : 'danger') : null, complaint: '', discharge: '', tags: tagsOf(me(o.performer?.[0]?.display) && 'me', 'ancillary'),
-        preview: pane(display(o.code), [['Value', `${o.valueQuantity?.value ?? o.valueString ?? ''} ${o.valueQuantity?.unit || ''}`], ['Collected', fmtDateTime(when(o))], ['Status', statusBadge(o.status)], ['Flag', interp(o)]], h('div', { class: 'toolbar', style: 'margin-top:0.625rem' }, open('Open the result', () => labDialog(o), `review-open-${o.id}`))) }));
+      rows = labs.map((o) => ({ id: o.id, when: when(o), type: 'Lab', with: o.performer?.[0]?.display || '', description: `${display(o.code)}: ${obsValue(o)}`.trim(), badge: interp(o) && interp(o) !== 'N' ? badge(interp(o), interp(o).length === 2 ? 'solid-danger' : 'danger') : null, complaint: '', discharge: '', tags: tagsOf(me(o.performer?.[0]?.display) && 'me', 'ancillary'),
+        preview: pane(display(o.code), [['Value', obsValue(o) || '—'], ['Collected', fmtDateTime(when(o))], ['Status', statusBadge(o.status)], ['Flag', interp(o)]], h('div', { class: 'toolbar', style: 'margin-top:0.625rem' }, open('Open the result', () => labDialog(o), `review-open-${o.id}`))) }));
       testid = 'review-labs-table'; below = labs.length ? [h('h3', { style: 'margin:1rem 0 0.5rem' }, 'Result grid'), labsGrid()] : null;
+    } else if (current === 'procedures') {
+      rows = pastProcedures.map((pr) => {
+        const dt = pr.performedDateTime || pr.performedPeriod?.start || when(pr);
+        const who = pr.performer?.[0]?.actor?.display || '';
+        return { id: pr.id, when: dt, type: 'Procedure', with: who, description: display(pr.code), badge: statusChip(pr.status || 'completed'), complaint: pr.reasonCode?.[0]?.text || display(pr.reasonCode?.[0]) || '', discharge: pr.performedPeriod?.end || '', tags: tagsOf(me(who) && 'me', 'ancillary'),
+          preview: pane(display(pr.code), [['Performed', fmtDateTime(dt)], ['Status', statusBadge(pr.status || 'completed')], ['Performer', who], ['Body site', pr.bodySite?.map(display).join(', ')], ['Reason', pr.reasonCode?.[0]?.text || display(pr.reasonCode?.[0])], ['Outcome', display(pr.outcome)]]) };
+      });
+      testid = 'review-procedures-table';
+    } else if (current === 'social') {
+      rows = socialObs.map((o) => ({ id: o.id, when: when(o), type: 'Social history', with: o.performer?.[0]?.display || '', description: `${display(o.code)}: ${obsValue(o)}`.trim(), badge: statusChip(o.status || 'final'), complaint: '', discharge: '', tags: tagsOf(me(o.performer?.[0]?.display) && 'me'),
+        preview: pane(display(o.code), [['Value', obsValue(o) || '—'], ['Recorded', fmtDateTime(when(o))], ['Status', statusBadge(o.status || 'final')]]) }));
+      testid = 'review-social-table';
     } else if (current === 'imaging') {
       // Whole-slide images are reached through their pathology case, not listed as studies.
       const studies = D('ImagingStudy').filter((x) => !(x.modality || []).some((m) => m.code === 'SM'));
@@ -795,7 +984,7 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
   const TABS = { summary, problems: problemsTab, allergies: allergiesTab, medications: medicationsTab, vitals: vitalsTab, notes: notesTab, orders: ordersTab, encounters: encountersTab, messages: messagesTab, ...nursing, ecg };
   // ----- After-visit summary: a printable page -----
   function visitSummaryPage() {
-    const today = fmtDate(new Date());
+    const today = fmtDate(new Date(now()));
     const todays = (list, f) => list.filter((r) => f(r) && fmtDate(new Date(f(r))) === today);
     const upcoming = D('Appointment').filter((a) => a.start > now() && !['cancelled', 'noshow'].includes(a.status)).sort((a, b) => a.start.localeCompare(b.start));
     const block = (title, items, testid) => h('section', { class: 'visit-summary-block', testid }, h('h3', {}, title), items.length ? h('ul', {}, items.map((x) => h('li', {}, x))) : h('p', { class: 'muted' }, 'No data to display'));
@@ -828,10 +1017,10 @@ export async function renderChart({ patientId, activity, sub, query, go, render,
   const flowTimes = [...new Set(vitals.filter((o) => FLOW.some(([c]) => coding(o.code).code === c)).map(when))].sort().reverse().slice(0, 3);
   const overview = h('aside', { class: 'overview', testid: 'overview', 'aria-label': 'Overview' },
     h('button', { type: 'button', class: 'link asof', testid: 'overview-refresh', 'aria-label': 'Refresh the chart', onClick: () => render() }, `Current as of ${fmtDateTime(now())}. Click to refresh.`),
-    h('section', { class: 'card' }, h('h3', {}, 'Index'), h('div', { class: 'index', testid: 'overview-index' }, [['notes', 'Notes'], ['review/labs', 'Labs'], ['review/imaging', 'Rad'], ['review/meds', 'Meds'], ['orders', 'Orders'], ['review/referrals', 'Referrals'], ['messages', 'Messages'], ['problems', 'Problems'], ['review/media', 'Media'], ['vitals', 'Vitals']].map(([to, label]) => h('a', { href: `${base}/${to}`, testid: `overview-link-${to.replace('/', '-')}`, 'aria-label': `Go to ${label}` }, label)))),
+    h('section', { class: 'card' }, h('h3', {}, 'Index'), h('div', { class: 'index', testid: 'overview-index' }, [['notes', 'Notes'], ['review/labs', 'Labs'], ['review/imaging', 'Rad'], ['review/meds', 'Meds'], ['orders', 'Orders'], ['review/procedures', 'Procedures'], ['review/social', 'Social'], ['review/referrals', 'Referrals'], ['messages', 'Messages'], ['problems', 'Problems'], ['review/media', 'Media'], ['vitals', 'Vitals']].map(([to, label]) => h('a', { href: `${base}/${to}`, testid: `overview-link-${to.replace('/', '-')}`, 'aria-label': `Go to ${label}` }, label)))),
     ...needed.map((g) => h('div', { class: 'gap', testid: `care-gap-${g.id}`, role: 'alert' }, h('span', {}, `This patient needs: ${g.name}${g.last ? ` (last ${g.last})` : ' (none on record)'}`), view.readOnly ? null : btn(`Place the ${GAP_ORDER[g.id][1]} order`, { small: true, write: true, perm: ['ServiceRequest', 'create'], testid: `care-gap-place-${g.id}`, onClick: () => placeGap(g) }))),
     h('section', { class: 'card', testid: 'overview-counters' }, h('h3', {}, 'Visit counters'), kv([['Visits', String(countEnc((e) => e.class?.code === 'AMB'))], ['ED visits', String(countEnc((e) => e.class?.code === 'EMER'))], ['Admissions', String(countEnc((e) => ['IMP', 'ACUTE', 'NONAC', 'OBSENC', 'SS'].includes(e.class?.code)))], ['Notes', String(notes.length)], ['Open orders', String(orders.filter((o) => OPEN_ORDER.includes(lifecycle(o))).length)]])),
-    h('section', { class: 'card', testid: 'overview-insurance' }, h('h3', {}, `Active insurance as of ${fmtDate(new Date())}`), coverageText ? kv([['Plan', coverageText], ['Member number', coverageList[0]?.subscriberId || member?.memberNumber], ['Covered from', coverageList[0]?.period?.start || member?.start]]) : h('p', { class: 'muted small', style: 'margin:0' }, `No active insurance coverage on file for ${fmtDate(new Date())}.`)),
+    h('section', { class: 'card', testid: 'overview-insurance' }, h('h3', {}, `Active insurance as of ${fmtDate(new Date(now()))}`), coverageText ? kv([['Plan', coverageText], ['Member number', coverageList[0]?.subscriberId || member?.memberNumber], ['Covered from', coverageList[0]?.period?.start || member?.start]]) : h('p', { class: 'muted small', style: 'margin:0' }, `No active insurance coverage on file for ${fmtDate(new Date(now()))}.`)),
     h('section', { class: 'card', testid: 'overview-flowsheet' }, h('h3', {}, 'Review flowsheet'), flowTimes.length ? h('table', { class: 'mini', testid: 'overview-flow-table' }, h('thead', {}, h('tr', {}, h('th', {}, ''), flowTimes.map((t) => h('th', {}, fmtDateTime(t).slice(5))))), h('tbody', {}, FLOW.map(([code, label]) => h('tr', {}, h('th', {}, label), flowTimes.map((t) => h('td', {}, vitals.find((o) => coding(o.code).code === code && when(o) === t)?.valueQuantity?.value ?? '')))))) : h('p', { class: 'muted small', testid: 'overview-flow-empty', style: 'margin:0' }, 'No data to display')),
   );
   const activeDx = problems.filter((c) => !['inactive', 'resolved'].includes(c.clinicalStatus?.coding?.[0]?.code)).length;

@@ -1,3 +1,4 @@
+import { findPatients } from '/shared/benchmark-view.js';
 // EHR shell and the screens outside a patient chart: dashboard, patients,
 // schedule, front desk, orders worklist, Inbox, billing and administration.
 import {
@@ -162,9 +163,9 @@ async function patientsScreen(query) {
     const encounters = beds.length ? await fhir.search('Encounter', { location: beds.map((b) => b.id).join(','), status: 'arrived,in-progress' }) : [];
     for (const e of encounters) bedByPatient.set(refId(e.subject?.reference), (e.location || []).find((l) => l.status === 'active')?.location?.display || '');
     rows = bedByPatient.size ? await fhir.search('Patient', { _id: [...bedByPatient.keys()].join(',') }) : [];
-  } else if (q) rows = await fhir.search('Patient', { identifier: q.trim().toUpperCase() }); // patients are found by number, never by name
+  } else if (q) rows = await findPatients(fhir.search, q); // patients are found by number, never by name
   else if (current) rows = await fhir.search('Patient', { _id: (current.entry || []).map((e) => refId(e.item.reference)).join(',') || 'none' });
-  else rows = await fhir.search('Patient', { _count: 10 }); // the first ten: fast to load. Search by MRN, a list or a unit finds anyone else.
+  else rows = await fhir.search('Patient', { _count: 10 }); // the first ten: fast to load. Search by MRN, patient ID, a list or a unit finds anyone else.
   rows.sort((a, b) => patientName(a).localeCompare(patientName(b)));
   rows.forEach((p) => patientCache.set(p.id, p));
   await loadAges(rows);
@@ -178,7 +179,7 @@ async function patientsScreen(query) {
       onSubmit: async ({ title }) => { const l = await fhir.create({ resourceType: 'List', status: 'current', mode: 'working', title, code: { coding: [{ system: LIST_CODE, code: 'patient-list' }] }, entry: [] }); go(`#/patients?list=${l.id}`); },
     }) })));
 
-  const search = h('input', { type: 'search', value: q, placeholder: 'Exact MRN (N000000)', testid: 'patient-search', 'aria-label': 'Search patients by exact MRN', style: 'max-width:21.25rem', onKeydown: (e) => { if (e.key === 'Enter') go(`#/patients?q=${encodeURIComponent(e.target.value.trim())}`); } });
+  const search = h('input', { type: 'search', value: q, placeholder: 'MRN or Patient/id', testid: 'patient-search', 'aria-label': 'Search patients by exact MRN or Patient/id', style: 'max-width:21.25rem', onKeydown: (e) => { if (e.key === 'Enter') go(`#/patients?q=${encodeURIComponent(e.target.value.trim())}`); } });
   const inList = (p) => current && (current.entry || []).some((e) => e.item.reference === `Patient/${p.id}`);
   const unitSelect = h('select', { testid: 'patients-unit-filter', 'aria-label': 'By unit', style: 'width:auto', onChange: (e) => go(e.target.value ? `#/patients?unit=${e.target.value}` : '#/patients') },
     [['', 'By unit: all patients'], ...units.map((u) => [u.id, u.name])].map(([v, t]) => h('option', { value: v, selected: v === unitId }, t)));
