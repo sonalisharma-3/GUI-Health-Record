@@ -16,7 +16,7 @@ import {
   providerLogoSvg,
   arenaLogoSvg,
   fmtDuration,
-} from '/arena-data.js?v=31';
+} from '/arena-data.js?v=32';
 import { McpClient, runAhrAgent, runGhrAgent, clearGhrOverlays } from '/arena-runner.js';
 import { view } from '/shared/fhir.js';
 
@@ -1806,10 +1806,73 @@ const ARENA_CSS = `
 }
 .ghr-action-subtle:hover { background: #f3f5f9; color: #1d1d1f; }
 #ghr-arena-drawer[data-view="terminal"] .ghr-chat-scroll {
-  background: #0f172a;
+  background: #0c1017;
   color: #e2e8f0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
 }
+#ghr-arena-drawer[data-view="terminal"] .ghr-composer-wrap {
+  background: #0c1017;
+  border-top-color: #1e293b;
+}
+#ghr-arena-drawer[data-view="terminal"] .ghr-composer-box {
+  background: #111827;
+  border-color: #263244;
+  box-shadow: none;
+}
+#ghr-arena-drawer[data-view="terminal"] .ghr-composer-ta {
+  color: #f1f5f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 12px;
+}
+#ghr-arena-drawer[data-view="terminal"] .ghr-composer-ta::placeholder { color: #64748b; }
+#ghr-arena-drawer[data-view="terminal"] .ghr-chip-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+#ghr-arena-drawer[data-view="terminal"] .ghr-chip-btn.warn {
+  background: #2b1d12;
+  border-color: #9a3412;
+  color: #fdba74;
+}
+.ghr-term-banner {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #94a3b8;
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 10px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+}
+.ghr-term-banner b { color: #93c5fd; }
+.ghr-term-cmd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 12px;
+  color: #93c5fd;
+  padding: 2px 0;
+}
+.ghr-term-cmd::before {
+  content: "❯ ";
+  color: #38bdf8;
+  font-weight: 800;
+}
+.ghr-term-out {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  background: #111827;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.ghr-term-out.err { color: #fca5a5; border-color: #7f1d1d; background: #1f1215; }
 #ghr-arena-drawer[data-view="terminal"] .ghr-empty-title { color: #f8fafc; }
 #ghr-arena-drawer[data-view="terminal"] .ghr-empty-sub { color: #94a3b8; }
 #ghr-arena-drawer[data-view="terminal"] .ghr-user-bubble {
@@ -1960,6 +2023,8 @@ const arenaState = {
   customModel: sessionStore.get('arena.customModel', ''),
   panelView: 'chat', // 'chat' | 'terminal'
   settingsOpen: false,
+  cmdHistory: [],
+  cmdHistoryIdx: -1,
   baseUrl: sessionStore.get('arena.baseUrl', 'https://api.openai.com/v1'),
   apiKey: sessionStore.get('arena.apiKey', ''),
   ghrHarness: sessionStore.get('arena.ghrHarness', 'som-vision'),
@@ -3331,10 +3396,21 @@ function renderGhrDrawer() {
     </div>
 
     <div class="ghr-chat-scroll" id="ghr-stream">
-      <div class="ghr-empty-state">
+      <div class="ghr-empty-state ghr-ev-chat-only">
         <div class="ghr-empty-title">${esc(platLabel)}</div>
         <div class="ghr-empty-sub">Enter any clinical task below to run an agent on this live hospital workstation, or open any app in the Dock on the right.</div>
       </div>
+      <div class="ghr-term-banner ghr-ev-trace"><b>&gt; Healthcare Arena CLI</b> (${isAhr ? 'AHR · 78 tools' : 'GHR · Live Desktop'})
+sandbox: <b>${esc(arenaState.branch || 'main')}</b>
+
+Ask in natural language, or run commands directly:
+  <b>help</b>              list all commands
+  <b>tools [query]</b>     search live clinical tools
+  <b>call &lt;tool&gt; {}</b>    invoke a tool on this sandbox
+  <b>fhir &lt;Type&gt;</b>       query live FHIR R4 store
+  <b>open &lt;app&gt;</b>        open ehr, pacs, pathology, lab, pharmacy, payer
+  <b>py &lt;expr&gt;</b>         run inline clinical math / python-style expression
+  <b>status</b> · <b>reset</b> · <b>clear</b></div>
     </div>
 
     <div class="ghr-metrics-line" id="ghr-metrics-bar"></div>
@@ -3507,6 +3583,12 @@ function renderGhrDrawer() {
       for (const b of dr.querySelectorAll('[data-panel-view]')) {
         b.classList.toggle('active', b === vb);
       }
+      const ta = dr.querySelector('[data-cfg="prompt"]');
+      if (ta) {
+        ta.placeholder = arenaState.panelView === 'terminal'
+          ? '❯ Ask in natural language or run a command (help, tools, call, fhir, open, py)...'
+          : 'Ask the agent to complete a clinical task...';
+      }
     });
   }
 
@@ -3522,6 +3604,181 @@ function renderGhrDrawer() {
     if (reopen) reopen.hidden = false;
   });
 
+  const appendTermBlock = (streamEl, cmd, text, isErr = false) => {
+    const cEl = document.createElement('div');
+    cEl.className = 'ghr-term-cmd';
+    cEl.textContent = cmd;
+    const oEl = document.createElement('div');
+    oEl.className = `ghr-term-out${isErr ? ' err' : ''}`;
+    oEl.textContent = text;
+    streamEl.append(cEl, oEl);
+    streamEl.scrollTop = streamEl.scrollHeight;
+  };
+
+  const tryRunCliCommand = async (raw, streamEl) => {
+    const trimmed = raw.trim();
+    const cleaned = trimmed.startsWith('/') ? trimmed.slice(1).trim() : trimmed;
+    const sp = cleaned.indexOf(' ');
+    const cmd = (sp === -1 ? cleaned : cleaned.slice(0, sp)).toLowerCase();
+    const argStr = sp === -1 ? '' : cleaned.slice(sp + 1).trim();
+    const cliSet = new Set(['help', 'clear', 'cls', 'status', 'whoami', 'branch', 'tools', 'call', 'fhir', 'open', 'py', 'python', 'js', 'reset']);
+    if (!cliSet.has(cmd)) return false;
+
+    // Switch to terminal view automatically when user runs a CLI command
+    if (arenaState.panelView !== 'terminal') {
+      arenaState.panelView = 'terminal';
+      dr.dataset.view = 'terminal';
+      for (const b of dr.querySelectorAll('[data-panel-view]')) {
+        b.classList.toggle('active', b.dataset.panelView === 'terminal');
+      }
+    }
+
+    if (cmd === 'clear' || cmd === 'cls') {
+      streamEl.replaceChildren();
+      return true;
+    }
+    if (cmd === 'help') {
+      appendTermBlock(streamEl, trimmed, [
+        'Available CLI commands (no API key required):',
+        '  help                     Show this help',
+        '  status | whoami | branch Show platform, model, and sandbox branch',
+        '  tools [keyword]          List live clinical MCP tools (e.g. tools ecg)',
+        '  call <tool> [json]       Call any MCP tool directly (e.g. call patient_census_search {"limit":3})',
+        '  fhir <Resource> [query]  Query live FHIR R4 store (e.g. fhir Patient)',
+        '  open <app>               Open desktop app (ehr, pacs, pathology, lab, pharmacy, beds, monitoring, portal, payer)',
+        '  py <expression>          Run inline clinical math / Python-style eval (helpers: egfr, bmi, anion_gap, map, qtc_bazett)',
+        '  reset                    Fork a fresh isolated sandbox branch',
+        '  clear                    Clear terminal output',
+        '',
+        'Or type any clinical question in natural language to run your chosen AI model.',
+      ].join('\n'));
+      return true;
+    }
+    if (cmd === 'status' || cmd === 'whoami' || cmd === 'branch') {
+      appendTermBlock(streamEl, trimmed, [
+        `platform : ${isAhr ? 'Agent Health Record (AHR)' : 'GUI Health Record (GHR)'}`,
+        `sandbox  : ${arenaState.branch || 'main'}`,
+        `provider : ${arenaState.provider}`,
+        `model    : ${resolvedModel() || '(not selected)'}`,
+        `api_key  : ${arenaState.apiKey.trim() ? 'configured (tab-only)' : 'not set'}`,
+      ].join('\n'));
+      return true;
+    }
+    if (cmd === 'reset') {
+      const br = await ensureSandboxBranch(true);
+      for (const f of document.querySelectorAll('#windows iframe')) f.contentWindow?.location?.reload();
+      appendTermBlock(streamEl, trimmed, `Forked clean isolated sandbox branch: ${br}`);
+      return true;
+    }
+    if (cmd === 'open') {
+      const app = argStr.toLowerCase();
+      const dockBtn = document.querySelector(`#dock button[data-app="${app}"]`);
+      if (!dockBtn) {
+        appendTermBlock(streamEl, trimmed, `Unknown app "${argStr}". Try: ehr, pacs, pathology, lab, pharmacy, beds, monitoring, portal, payer`, true);
+        return true;
+      }
+      dockBtn.click();
+      appendTermBlock(streamEl, trimmed, `Opened ${app.toUpperCase()} on live hospital desktop.`);
+      return true;
+    }
+    if (cmd === 'tools') {
+      try {
+        if (!liveMcpToolsCache) {
+          const mcp = new McpClient(arenaState.branch || 'main');
+          liveMcpToolsCache = await mcp.listTools();
+        }
+        const q = argStr.toLowerCase();
+        const list = (liveMcpToolsCache || []).filter((t) => !q || t.name.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q));
+        appendTermBlock(streamEl, trimmed, list.length
+          ? `${list.length} tools${q ? ` matching "${q}"` : ''}:\n` + list.map((t) => `  ${t.name}`).join('\n')
+          : `No tools matching "${q}".`);
+      } catch (err) {
+        appendTermBlock(streamEl, trimmed, `Failed to list tools: ${err.message}`, true);
+      }
+      return true;
+    }
+    if (cmd === 'call') {
+      const m = /^(\S+)(?:\s+([\s\S]+))?$/.exec(argStr);
+      if (!m) {
+        appendTermBlock(streamEl, trimmed, 'Usage: call <tool_name> [json_args]', true);
+        return true;
+      }
+      const toolName = m[1];
+      let args = {};
+      if (m[2]) {
+        try { args = JSON.parse(m[2]); } catch (e) {
+          appendTermBlock(streamEl, trimmed, `Invalid JSON arguments: ${e.message}`, true);
+          return true;
+        }
+      }
+      try {
+        const mcp = new McpClient(arenaState.branch || 'main');
+        const res = await mcp.callTool(toolName, args);
+        appendTermBlock(streamEl, trimmed, `[${res.latencyMs} ms]\n${String(res.text || '').slice(0, 4000)}`, Boolean(res.isError));
+      } catch (err) {
+        appendTermBlock(streamEl, trimmed, err.message, true);
+      }
+      return true;
+    }
+    if (cmd === 'fhir') {
+      if (!argStr) {
+        appendTermBlock(streamEl, trimmed, 'Usage: fhir <ResourceType>[?query]  (e.g. fhir Patient?_count=5)', true);
+        return true;
+      }
+      try {
+        const path = argStr.startsWith('/') ? argStr : `/fhir/${argStr}`;
+        const sep = path.includes('?') ? '&' : '?';
+        const r = await fetch(`${path}${sep}_branch=${encodeURIComponent(arenaState.branch || 'main')}`);
+        const j = await r.json();
+        const summary = j.entry
+          ? `Bundle (${j.entry.length} entries, total=${j.total ?? j.entry.length}):\n` + JSON.stringify(j.entry.slice(0, 5).map((e) => e.resource), null, 2).slice(0, 3500)
+          : JSON.stringify(j, null, 2).slice(0, 3500);
+        appendTermBlock(streamEl, trimmed, summary, !r.ok);
+      } catch (err) {
+        appendTermBlock(streamEl, trimmed, err.message, true);
+      }
+      return true;
+    }
+    if (cmd === 'py' || cmd === 'python' || cmd === 'js') {
+      if (!argStr) {
+        appendTermBlock(streamEl, trimmed, 'Usage: py <expression>  e.g. py anion_gap(140, 102, 22)  or  py egfr(1.8, 73, "female")', true);
+        return true;
+      }
+      try {
+        // Translate common Python math idioms (** -> **, True/False -> true/false, print(...) -> (...), round/abs/min/max/sqrt/log)
+        const expr = argStr
+          .replace(/^\s*print\s*\(([\s\S]*)\)\s*$/, '$1')
+          .replace(/\bTrue\b/g, 'true')
+          .replace(/\bFalse\b/g, 'false')
+          .replace(/\bNone\b/g, 'null');
+        const helpers = {
+          abs: Math.abs, round: (x, d = 2) => Number(Number(x).toFixed(d)), min: Math.min, max: Math.max,
+          sqrt: Math.sqrt, pow: Math.pow, log: Math.log, log10: Math.log10, exp: Math.exp,
+          len: (x) => x?.length ?? 0, sum: (arr) => arr.reduce((a, b) => a + b, 0),
+          bmi: (kg, m) => Number((kg / (m * m)).toFixed(1)),
+          map: (sbp, dbp) => Number(((sbp + 2 * dbp) / 3).toFixed(1)),
+          anion_gap: (na, cl, hco3) => Number((na - (cl + hco3)).toFixed(1)),
+          qtc_bazett: (qtMs, rrSec) => Math.round(qtMs / Math.sqrt(rrSec)),
+          egfr: (scr, age, sex = 'female') => {
+            const f = String(sex).toLowerCase().startsWith('f');
+            const k = f ? 0.7 : 0.9;
+            const a = f ? -0.241 : -0.302;
+            const mult = f ? 1.012 : 1.0;
+            const val = 142 * Math.pow(Math.min(scr / k, 1), a) * Math.pow(Math.max(scr / k, 1), -1.2) * Math.pow(0.9938, age) * mult;
+            return Number(val.toFixed(1));
+          },
+        };
+        const fn = new Function(...Object.keys(helpers), `"use strict"; return (${expr});`);
+        const val = fn(...Object.values(helpers));
+        appendTermBlock(streamEl, trimmed, typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val));
+      } catch (err) {
+        appendTermBlock(streamEl, trimmed, `EvalError: ${err.message}`, true);
+      }
+      return true;
+    }
+    return false;
+  };
+
   const runBtn = dr.querySelector('#ghr-run-btn');
   const startRun = async () => {
     if (arenaState.running) {
@@ -3530,11 +3787,23 @@ function renderGhrDrawer() {
     }
     const streamEl = dr.querySelector('#ghr-stream');
     const metricsEl = dr.querySelector('#ghr-metrics-bar');
+    const ta = dr.querySelector('[data-cfg="prompt"]');
     const promptText = (arenaState.customPrompt || '').trim();
     if (!promptText) {
-      dr.querySelector('[data-cfg="prompt"]')?.focus();
+      ta?.focus();
       return;
     }
+
+    arenaState.cmdHistory.push(promptText);
+    arenaState.cmdHistoryIdx = arenaState.cmdHistory.length;
+
+    // Check if this is a direct CLI command (help, tools, call, fhir, open, py, status, reset, clear)
+    if (await tryRunCliCommand(promptText, streamEl)) {
+      arenaState.customPrompt = '';
+      if (ta) ta.value = '';
+      return;
+    }
+
     if (!resolvedModel()) {
       arenaState.settingsOpen = true;
       pop.hidden = false;
@@ -3549,11 +3818,14 @@ function renderGhrDrawer() {
     }
     arenaState.settingsOpen = false;
     pop.hidden = true;
-    streamEl.replaceChildren();
+    // Remove empty welcome state if present, keep prior conversation/terminal history
+    streamEl.querySelector('.ghr-empty-state')?.remove();
     const userBubble = document.createElement('div');
     userBubble.className = 'ghr-user-bubble';
     userBubble.textContent = promptText;
     streamEl.appendChild(userBubble);
+    arenaState.customPrompt = '';
+    if (ta) ta.value = '';
 
     arenaState.running = true;
     arenaState.abortCtrl = new AbortController();
@@ -3604,9 +3876,20 @@ function renderGhrDrawer() {
   };
   runBtn?.addEventListener('click', startRun);
   dr.querySelector('[data-cfg="prompt"]')?.addEventListener('keydown', (e) => {
+    const ta = e.currentTarget;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       startRun();
+    } else if (arenaState.panelView === 'terminal' && e.key === 'ArrowUp' && arenaState.cmdHistory.length) {
+      e.preventDefault();
+      arenaState.cmdHistoryIdx = Math.max(0, arenaState.cmdHistoryIdx - 1);
+      ta.value = arenaState.cmdHistory[arenaState.cmdHistoryIdx] || '';
+      arenaState.customPrompt = ta.value;
+    } else if (arenaState.panelView === 'terminal' && e.key === 'ArrowDown' && arenaState.cmdHistory.length) {
+      e.preventDefault();
+      arenaState.cmdHistoryIdx = Math.min(arenaState.cmdHistory.length, arenaState.cmdHistoryIdx + 1);
+      ta.value = arenaState.cmdHistory[arenaState.cmdHistoryIdx] || '';
+      arenaState.customPrompt = ta.value;
     }
   });
 }
