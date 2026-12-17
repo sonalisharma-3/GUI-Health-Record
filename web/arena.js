@@ -1373,15 +1373,37 @@ const ARENA_CSS = `
   background: #ffffff;
 }
 
-/* ========== Live GHR Desktop: OpenAI-Style White Left Side Panel ========== */
+/* ========== Integrated Live Clinical Desktop + White OpenAI-Style Left Side Panel (Both GHR & AHR) ========== */
 @media (min-width: 900px) {
-  body.ghr-drawer-open #desktop {
-    left: 368px !important;
-    width: calc(100vw - 368px) !important;
+  body.ghr-drawer-open #desktop,
+  body.ghr-drawer-open #wallpaper,
+  body.ghr-drawer-open .veil {
+    left: 340px !important;
+    width: calc(100vw - 340px) !important;
   }
-  body.ghr-drawer-open #wallpaper {
-    left: 368px !important;
-    width: calc(100vw - 368px) !important;
+  body.ghr-drawer-open #menubar {
+    left: 340px !important;
+    right: 0 !important;
+    width: calc(100vw - 340px) !important;
+    font-size: 0.92rem !important;
+  }
+  body.ghr-drawer-open .menu {
+    left: 348px !important;
+  }
+  body.ghr-drawer-open #windows {
+    left: 340px !important;
+    right: 0 !important;
+    width: calc(100vw - 340px) !important;
+  }
+  body.ghr-drawer-open #dock {
+    left: calc(340px + (100vw - 340px) / 2) !important;
+    max-width: calc(100vw - 364px) !important;
+    gap: 0.75rem !important;
+    padding: 0.75rem 0.95rem !important;
+    border-radius: 1.35rem !important;
+  }
+  body.ghr-drawer-open #dock button {
+    --dock-w: min(4.25rem, calc((100vw - 390px) / var(--dock-n, 9) - 0.75rem)) !important;
   }
 }
 #ghr-arena-drawer {
@@ -1389,13 +1411,12 @@ const ARENA_CSS = `
   top: 0;
   left: 0;
   bottom: 0;
-  width: 368px;
+  width: 340px;
   max-width: 100vw;
   z-index: 420;
   background: #ffffff;
   color: #1f2433;
   border-right: 1px solid #e5e7eb;
-  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2477,10 +2498,8 @@ export async function enterPlatform(platformKey) {
 
   await ensureSandboxBranch(false);
   await loadHydratedTasks();
-  const curTask = arenaState.hydratedTasks.find((t) => t.id === arenaState.selectedTaskId) || arenaState.hydratedTasks[0];
-  if (curTask && (!arenaState.customPrompt || arenaState.customPrompt.includes('{{'))) {
-    arenaState.customPrompt = curTask.prompt;
-  }
+  // Do not prepopulate any task in the chat composer
+  arenaState.customPrompt = '';
 
   arenaState.activePlatform = platformKey;
   const url = new URL(window.location.href);
@@ -2489,29 +2508,15 @@ export async function enterPlatform(platformKey) {
   history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);
 
   document.getElementById('arena-home').hidden = true;
-
-  if (platformKey === 'ahr') {
-    document.getElementById('ghr-arena-drawer').hidden = true;
-    const reopen = document.getElementById('ghr-panel-reopen');
-    if (reopen) reopen.hidden = true;
-    document.body.classList.remove('ghr-drawer-open');
-    document.getElementById('desktop').hidden = true;
-    document.getElementById('lock').hidden = true;
-    clearGhrOverlays();
-    const ahrEl = document.getElementById('ahr-workspace');
-    ahrEl.hidden = false;
-    await renderAhrWorkspace();
-  } else {
-    document.getElementById('ahr-workspace').hidden = true;
-    desktopHooks.showDesktop();
-    ensureGhrMenubarControls();
-    const dr = document.getElementById('ghr-arena-drawer');
-    dr.hidden = false;
-    const reopen = document.getElementById('ghr-panel-reopen');
-    if (reopen) reopen.hidden = true;
-    document.body.classList.add('ghr-drawer-open');
-    renderGhrDrawer();
-  }
+  document.getElementById('ahr-workspace').hidden = true;
+  desktopHooks.showDesktop();
+  ensureGhrMenubarControls();
+  const dr = document.getElementById('ghr-arena-drawer');
+  dr.hidden = false;
+  const reopen = document.getElementById('ghr-panel-reopen');
+  if (reopen) reopen.hidden = true;
+  document.body.classList.add('ghr-drawer-open');
+  renderGhrDrawer();
 }
 
 export function returnToArenaHome() {
@@ -3048,18 +3053,19 @@ function renderGhrDrawer() {
   const dr = document.getElementById('ghr-arena-drawer');
   if (!dr) return;
 
+  const isAhr = arenaState.activePlatform === 'ahr';
+  const platLabel = isAhr ? 'Agent Health Record' : 'GUI Health Record';
   const prov = PROVIDERS.find((p) => p.id === arenaState.provider) || PROVIDERS[0];
   const hasKey = Boolean((arenaState.apiKey || '').trim());
-  const quickTasks = arenaState.hydratedTasks.slice(0, 3);
+  const activeModelObj = prov.models.find((m) => m.id === arenaState.model);
+  const chosenModelLabel = (arenaState.customModel || '').trim()
+    || (activeModelObj ? activeModelObj.label.replace(/\s*\(.*?\)/g, '') : '');
 
   dr.innerHTML = `
     <div class="ghr-dr-head">
       <div class="ghr-head-left">
         <button type="button" class="ghr-icon-btn" id="ghr-back-home" title="Back to Healthcare Arena">← Arena</button>
-        <div class="ghr-seg" role="tablist" aria-label="Switch platform">
-          <button type="button" class="active" data-ghr-switch="ghr">GHR</button>
-          <button type="button" data-ghr-switch="ahr">AHR</button>
-        </div>
+        <span style="font-size:12px;font-weight:700;color:#1d1d1f">${esc(platLabel)}</span>
       </div>
       <div class="ghr-head-left">
         <button type="button" class="ghr-icon-btn" id="ghr-reset-branch" title="Reset sandbox (${esc(arenaState.branch || 'main')})">↻</button>
@@ -3069,16 +3075,8 @@ function renderGhrDrawer() {
 
     <div class="ghr-chat-scroll" id="ghr-stream">
       <div class="ghr-empty-state">
-        <div class="ghr-empty-title">Healthcare Arena Agent</div>
-        <div class="ghr-empty-sub">Run a live clinical agent directly on the hospital desktop beside this panel, or click any app in the Dock to explore manually.</div>
-        <div class="ghr-quick-list">
-          ${quickTasks.map((t) => `
-            <button type="button" class="ghr-quick-btn" data-quick-task="${esc(t.id)}">
-              ${esc(t.title)}
-              <span>${esc(t.category)}</span>
-            </button>
-          `).join('')}
-        </div>
+        <div class="ghr-empty-title">${esc(platLabel)}</div>
+        <div class="ghr-empty-sub">Enter any clinical task below to run an agent on this live hospital workstation, or open any app in the Dock on the right.</div>
       </div>
     </div>
 
@@ -3087,20 +3085,24 @@ function renderGhrDrawer() {
     <div class="ghr-composer-wrap">
       <div class="ghr-settings-pop" id="ghr-settings-pop" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:12px;font-weight:750;color:#1d1d1f">Agent &amp; API Key Settings</span>
+          <span style="font-size:12px;font-weight:750;color:#1d1d1f">Choose Model &amp; API Key</span>
           <button type="button" class="ghr-icon-btn" id="ghr-pop-close" style="height:22px;min-width:22px">✕</button>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div>
-            <label class="ghr-light-label">Provider</label>
-            <select class="ghr-light-input" data-cfg="provider">
-              ${PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === arenaState.provider ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="ghr-light-label">Custom Model ID</label>
-            <input type="text" class="ghr-light-input" data-cfg="customModel" placeholder="optional" value="${esc(arenaState.customModel)}">
-          </div>
+        <div>
+          <label class="ghr-light-label">Provider</label>
+          <select class="ghr-light-input" data-cfg="provider">
+            ${PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === arenaState.provider ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="ghr-light-label">Model</label>
+          <select class="ghr-light-input" data-cfg="model">
+            ${prov.models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="ghr-light-label">Or Any Custom Model ID</label>
+          <input type="text" class="ghr-light-input" data-cfg="customModel" placeholder="e.g. claude-opus-4-6, gpt-5.2, gemini-2.5-pro..." value="${esc(arenaState.customModel)}">
         </div>
         <div>
           <label class="ghr-light-label">API Key (kept in this browser tab only)</label>
@@ -3112,35 +3114,14 @@ function renderGhrDrawer() {
             <input type="url" class="ghr-light-input" data-cfg="baseUrl" value="${esc(arenaState.baseUrl)}">
           </div>
         ` : ''}
-        <div style="display:grid;grid-template-columns:1fr 68px;gap:8px">
-          <div>
-            <label class="ghr-light-label">Harness</label>
-            <select class="ghr-light-input" data-cfg="harness">
-              ${HARNESSES.ghr.map((h) => `<option value="${h.id}" ${h.id === arenaState.ghrHarness ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="ghr-light-label">Steps</label>
-            <input type="number" class="ghr-light-input" data-cfg="maxSteps" min="3" max="45" value="${arenaState.maxSteps}">
-          </div>
-        </div>
-        <div>
-          <label class="ghr-light-label">Clinical Task Preset</label>
-          <select class="ghr-light-input" data-cfg="task">
-            ${arenaState.hydratedTasks.map((t) => `<option value="${esc(t.id)}" ${t.id === arenaState.selectedTaskId ? 'selected' : ''}>[${esc(t.category)}] ${esc(t.title)}</option>`).join('')}
-            <option value="__custom__">Write custom clinical task...</option>
-          </select>
-        </div>
       </div>
 
       <div class="ghr-composer-box">
         <textarea class="ghr-composer-ta" data-cfg="prompt" rows="2" placeholder="Ask the agent to complete a clinical task...">${esc(arenaState.customPrompt)}</textarea>
         <div class="ghr-composer-bar">
           <div class="ghr-composer-left">
-            <button type="button" class="ghr-chip-btn ${hasKey ? '' : 'warn'}" id="ghr-toggle-settings" title="Configure API key, harness & task presets">${hasKey ? '⚙ Settings' : '+ API Key'}</button>
-            <select class="ghr-inline-model" data-cfg="model" aria-label="Select model">
-              ${prov.models.map((m) => `<option value="${esc(m.id)}" ${m.id === arenaState.model ? 'selected' : ''}>${esc(m.label.replace(/\s*\(.*?\)/g, ''))}</option>`).join('')}
-            </select>
+            <button type="button" class="ghr-chip-btn ${hasKey ? '' : 'warn'}" id="ghr-toggle-key" title="Enter your API key">${hasKey ? 'API Key ✓' : '+ API Key'}</button>
+            <button type="button" class="ghr-chip-btn" id="ghr-toggle-model" title="Choose any provider or model ID">Choose Model${chosenModelLabel ? ` · ${esc(chosenModelLabel.slice(0, 16))}` : ''} ▾</button>
           </div>
           <button type="button" class="ghr-send-btn" id="ghr-run-btn" title="Run agent">↑</button>
         </div>
@@ -3148,25 +3129,38 @@ function renderGhrDrawer() {
     </div>
   `;
 
-  bindProviderControls(dr, 'ghr', () => renderGhrDrawer());
+  bindProviderControls(dr, isAhr ? 'ahr' : 'ghr', () => renderGhrDrawer());
 
   const pop = dr.querySelector('#ghr-settings-pop');
-  dr.querySelector('#ghr-toggle-settings')?.addEventListener('click', () => {
+  dr.querySelector('#ghr-toggle-key')?.addEventListener('click', () => {
     pop.hidden = !pop.hidden;
-    if (!pop.hidden && !arenaState.apiKey.trim()) pop.querySelector('[data-cfg="apiKey"]')?.focus();
+    if (!pop.hidden) pop.querySelector('[data-cfg="apiKey"]')?.focus();
+  });
+  dr.querySelector('#ghr-toggle-model')?.addEventListener('click', () => {
+    pop.hidden = !pop.hidden;
+    if (!pop.hidden) pop.querySelector('[data-cfg="model"]')?.focus();
   });
   dr.querySelector('#ghr-pop-close')?.addEventListener('click', () => { pop.hidden = true; });
   dr.querySelector('[data-cfg="apiKey"]')?.addEventListener('input', () => {
-    const btn = dr.querySelector('#ghr-toggle-settings');
+    const btn = dr.querySelector('#ghr-toggle-key');
     if (btn) {
       const ok = Boolean(arenaState.apiKey.trim());
       btn.classList.toggle('warn', !ok);
-      btn.textContent = ok ? '⚙ Settings' : '+ API Key';
+      btn.textContent = ok ? 'API Key ✓' : '+ API Key';
     }
   });
+  const refreshModelChip = () => {
+    const btn = dr.querySelector('#ghr-toggle-model');
+    if (!btn) return;
+    const pCur = PROVIDERS.find((p) => p.id === arenaState.provider) || PROVIDERS[0];
+    const mCur = pCur.models.find((m) => m.id === arenaState.model);
+    const lbl = (arenaState.customModel || '').trim() || (mCur ? mCur.label.replace(/\s*\(.*?\)/g, '') : '');
+    btn.textContent = `Choose Model${lbl ? ` · ${lbl.slice(0, 16)}` : ''} ▾`;
+  };
+  dr.querySelector('[data-cfg="model"]')?.addEventListener('change', refreshModelChip);
+  dr.querySelector('[data-cfg="customModel"]')?.addEventListener('input', refreshModelChip);
 
   dr.querySelector('#ghr-back-home')?.addEventListener('click', returnToArenaHome);
-  dr.querySelector('[data-ghr-switch="ahr"]')?.addEventListener('click', () => enterPlatform('ahr'));
   dr.querySelector('#ghr-reset-branch')?.addEventListener('click', async () => {
     await ensureSandboxBranch(true);
     for (const f of document.querySelectorAll('#windows iframe')) f.contentWindow?.location?.reload();
@@ -3177,18 +3171,6 @@ function renderGhrDrawer() {
     const reopen = document.getElementById('ghr-panel-reopen');
     if (reopen) reopen.hidden = false;
   });
-
-  for (const qb of dr.querySelectorAll('[data-quick-task]')) {
-    qb.addEventListener('click', () => {
-      const t = arenaState.hydratedTasks.find((x) => x.id === qb.dataset.quickTask);
-      if (t) {
-        arenaState.selectedTaskId = t.id;
-        arenaState.customPrompt = t.prompt;
-        const ta = dr.querySelector('[data-cfg="prompt"]');
-        if (ta) { ta.value = t.prompt; ta.focus(); }
-      }
-    });
-  }
 
   const runBtn = dr.querySelector('#ghr-run-btn');
   const startRun = async () => {
@@ -3221,21 +3203,41 @@ function renderGhrDrawer() {
     runBtn.classList.add('stop');
 
     try {
-      await runGhrAgent({
-        branch: arenaState.branch || 'main',
-        taskPrompt: promptText,
-        provider: arenaState.provider,
-        model: resolvedModel(),
-        modelMeta: resolvedModelMeta(),
-        apiKey: arenaState.apiKey.trim(),
-        baseUrl: arenaState.baseUrl,
-        harnessId: arenaState.ghrHarness,
-        maxSteps: arenaState.maxSteps,
-        signal: arenaState.abortCtrl.signal,
-        onEvent: (ev) => appendStreamEvent(streamEl, metricsEl, ev),
-      });
+      if (isAhr) {
+        const catalogMeta = arenaState.serverInfo.toolCatalog || {};
+        await runAhrAgent({
+          branch: arenaState.branch || 'main',
+          taskPrompt: promptText,
+          provider: arenaState.provider,
+          model: resolvedModel(),
+          modelMeta: resolvedModelMeta(),
+          apiKey: arenaState.apiKey.trim(),
+          baseUrl: arenaState.baseUrl,
+          harnessId: arenaState.ahrHarness,
+          maxSteps: arenaState.maxSteps,
+          toolCatalogMeta: catalogMeta,
+          signal: arenaState.abortCtrl.signal,
+          onEvent: (ev) => appendStreamEvent(streamEl, metricsEl, ev, () => {
+            for (const f of document.querySelectorAll('#windows iframe')) f.contentWindow?.location?.reload();
+          }),
+        });
+      } else {
+        await runGhrAgent({
+          branch: arenaState.branch || 'main',
+          taskPrompt: promptText,
+          provider: arenaState.provider,
+          model: resolvedModel(),
+          modelMeta: resolvedModelMeta(),
+          apiKey: arenaState.apiKey.trim(),
+          baseUrl: arenaState.baseUrl,
+          harnessId: arenaState.ghrHarness,
+          maxSteps: arenaState.maxSteps,
+          signal: arenaState.abortCtrl.signal,
+          onEvent: (ev) => appendStreamEvent(streamEl, metricsEl, ev),
+        });
+      }
     } catch (err) {
-      appendStreamEvent(streamEl, metricsEl, { type: 'tool_result', name: 'GUI Agent', text: err.message, isError: true, latencyMs: 0 });
+      appendStreamEvent(streamEl, metricsEl, { type: 'tool_result', name: platLabel, text: err.message, isError: true, latencyMs: 0 });
     } finally {
       arenaState.running = false;
       runBtn.textContent = '↑';
