@@ -462,18 +462,66 @@ export const TOOL_LINEAGE_SUMMARY = [
   { id: 'combined', designer: 'Merged / Multi-Model', provider: 'combined', built: 0, selected: 6, brief: 'Synthesized union', highlights: 'agent_context + 5 composite tools uniting complementary model capabilities' },
 ];
 
-// Empirical 9-model x 150-task paired leaderboard matching sonalisharma-3.github.io/agenthealthrecord
-export const LEADERBOARD_SUMMARY_150 = [
-  { rank: 1, id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ghr: 69.9, ahr: 86.9, gain: 17.0, ghrSec: 209.5, ahrSec: 62.3, speedup: 3.4, ghrCost: 0.862, ahrCost: 0.334, adminGhr: 57, adminAhr: 93, clinGhr: 73, clinAhr: 72, multiGhr: 80, multiAhr: 95 },
-  { rank: 2, id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ghr: 71.2, ahr: 85.7, gain: 14.5, ghrSec: 202.6, ahrSec: 28.3, speedup: 7.2, ghrCost: 2.346, ahrCost: 0.304, adminGhr: 58, adminAhr: 91, clinGhr: 68, clinAhr: 77, multiGhr: 87, multiAhr: 89 },
-  { rank: 3, id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ghr: 65.0, ahr: 84.9, gain: 20.0, ghrSec: 193.3, ahrSec: 52.5, speedup: 3.7, ghrCost: 0.380, ahrCost: 0.110, adminGhr: 51, adminAhr: 93, clinGhr: 62, clinAhr: 70, multiGhr: 82, multiAhr: 92 },
-  { rank: 4, id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ghr: 58.2, ahr: 79.9, gain: 21.8, ghrSec: 165.0, ahrSec: 13.1, speedup: 12.6, ghrCost: 0.380, ahrCost: 0.050, adminGhr: 56, adminAhr: 86, clinGhr: 56, clinAhr: 64, multiGhr: 62, multiAhr: 90 },
-  { rank: 5, id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ghr: 39.9, ahr: 79.6, gain: 39.7, ghrSec: 243.2, ahrSec: 30.3, speedup: 8.0, ghrCost: 1.140, ahrCost: 0.280, adminGhr: 22, adminAhr: 86, clinGhr: 48, clinAhr: 63, multiGhr: 50, multiAhr: 90 },
-  { rank: 6, id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ghr: 29.7, ahr: 77.1, gain: 47.4, ghrSec: 520.4, ahrSec: 166.0, speedup: 3.1, ghrCost: 0.920, ahrCost: 0.190, adminGhr: 26, adminAhr: 83, clinGhr: 36, clinAhr: 72, multiGhr: 27, multiAhr: 76 },
-  { rank: 7, id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ghr: 28.3, ahr: 75.1, gain: 46.8, ghrSec: 69.4, ahrSec: 53.1, speedup: 1.3, ghrCost: 0.134, ahrCost: 0.009, adminGhr: 12, adminAhr: 73, clinGhr: 24, clinAhr: 64, multiGhr: 49, multiAhr: 89 },
-  { rank: 8, id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ghr: 35.8, ahr: 63.4, gain: 27.6, ghrSec: 424.1, ahrSec: 109.5, speedup: 3.9, ghrCost: 0.450, ahrCost: 0.090, adminGhr: 23, adminAhr: 58, clinGhr: 31, clinAhr: 66, multiGhr: 53, multiAhr: 66 },
-  { rank: 9, id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ghr: 0.0, ahr: 35.0, gain: 35.0, ghrSec: 606.2, ahrSec: 509.6, speedup: 1.2, ghrCost: 0.640, ahrCost: 0.160, adminGhr: 0, adminAhr: 48, clinGhr: 0, clinAhr: 36, multiGhr: 0, multiAhr: 21 },
+// Multi-benchmark paired evaluation results across:
+// 1) Healthcare Arena 150 (sonalisharma-3/9-model-eval)
+// 2) Health-CUA external benchmark (sonalisharma-3/external-benchmark-results)
+// 3) PhysicianBench external benchmark (sonalisharma-3/external-benchmark-results)
+export const BENCHMARK_SUITES = [
+  {
+    id: 'arena150',
+    label: 'Clinical 150 Held-Out',
+    badge: '150 tasks',
+    defaultMetric: 'pass_pct',
+    desc: '150 paired held-out clinical tasks evaluated across 9 frontier models on Agent Health Record vs. GUI Health Record.',
+    rows: [
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrN: 150, ghrN: 150, ahrPass: 94.0, ghrPass: 64.0, ahrComp: 96.7, ghrComp: 74.7, ahrSec: 35, ghrSec: 398 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 94.0, ghrPass: 70.0, ahrComp: 96.9, ghrComp: 77.2, ahrSec: 116, ghrSec: 526 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 92.0, ghrPass: 54.0, ahrComp: 95.4, ghrComp: 62.0, ahrSec: 86, ghrSec: 529 },
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrN: 114, ghrN: 150, ahrPass: 90.4, ghrPass: 71.3, ahrComp: 95.3, ghrComp: 79.2, ahrSec: 38, ghrSec: 388 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 89.3, ghrPass: 66.0, ahrComp: 91.2, ghrComp: 67.7, ahrSec: 282, ghrSec: 697 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrN: 150, ghrN: 150, ahrPass: 88.0, ghrPass: 42.0, ahrComp: 94.6, ghrComp: 52.1, ahrSec: 41, ghrSec: 122 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrN: 150, ghrN: 150, ahrPass: 87.3, ghrPass: 50.7, ahrComp: 93.0, ghrComp: 59.9, ahrSec: 38, ghrSec: 175 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrN: 150, ghrN: 150, ahrPass: 86.7, ghrPass: 43.3, ahrComp: 93.6, ghrComp: 54.4, ahrSec: 21, ghrSec: 302 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrN: 150, ghrN: 150, ahrPass: 80.7, ghrPass: 25.3, ahrComp: 90.6, ghrComp: 41.2, ahrSec: 58, ghrSec: 172 },
+    ],
+  },
+  {
+    id: 'health_cua',
+    label: 'Health-CUA',
+    badge: 'External · 150 tasks',
+    defaultMetric: 'pass_pct',
+    desc: 'External clinical computer-use benchmark (Health-CUA) evaluated head-to-head on Agent Health Record vs. GUI Health Record.',
+    rows: [
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrN: 58, ghrN: 16, ahrPass: 81.0, ghrPass: 50.0, ahrComp: 96.7, ghrComp: 86.9, ahrSec: 150, ghrSec: 240 },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 70.0, ghrPass: 3.3, ahrComp: 93.8, ghrComp: 48.0, ahrSec: 219, ghrSec: 239 },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrN: 149, ghrN: 149, ahrPass: 67.8, ghrPass: 3.4, ahrComp: 93.3, ghrComp: 69.1, ahrSec: 49, ghrSec: 96 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrN: 150, ghrN: 150, ahrPass: 66.7, ghrPass: 5.3, ahrComp: 93.0, ghrComp: 69.2, ahrSec: 47, ghrSec: 121 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrN: 150, ghrN: 150, ahrPass: 62.0, ghrPass: 2.7, ahrComp: 88.6, ghrComp: 64.2, ahrSec: 116, ghrSec: 117 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 42.0, ghrPass: 2.0, ahrComp: 83.0, ghrComp: 49.0, ahrSec: 140, ghrSec: 148 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrN: 150, ghrN: 150, ahrPass: 17.3, ghrPass: 1.3, ahrComp: 61.2, ghrComp: 46.8, ahrSec: 439, ghrSec: 270 },
+    ],
+  },
+  {
+    id: 'physicianbench',
+    label: 'PhysicianBench',
+    badge: 'External · 100 tasks',
+    defaultMetric: 'completion_pct',
+    desc: 'External physician clinical workflow benchmark (PhysicianBench) evaluated head-to-head on Agent Health Record vs. GUI Health Record.',
+    rows: [
+      { id: 'fable', name: 'Claude Fable 5.2', provider: 'anthropic', ahrN: 9, ghrN: 4, ahrPass: 33.3, ghrPass: 0.0, ahrComp: 89.0, ghrComp: 45.4, ahrSec: 477, ghrSec: 554 },
+      { id: 'opus', name: 'Claude Opus 5.5', provider: 'anthropic', ahrN: 5, ghrN: 0, ahrPass: 0.0, ghrPass: null, ahrComp: 79.6, ghrComp: null, ahrSec: 434, ghrSec: null },
+      { id: 'neon', name: 'Gemini 4 Neon', provider: 'google', ahrN: 98, ghrN: 100, ahrPass: 19.4, ghrPass: 0.0, ahrComp: 72.7, ghrComp: 43.2, ahrSec: 449, ghrSec: 323 },
+      { id: 'carbon', name: 'Gemini 4 Carbon', provider: 'google', ahrN: 85, ghrN: 100, ahrPass: 12.9, ghrPass: 0.0, ahrComp: 71.8, ghrComp: 20.8, ahrSec: 539, ghrSec: 363 },
+      { id: 'hydrogen', name: 'Gemini 4 Hydrogen', provider: 'google', ahrN: 100, ghrN: 100, ahrPass: 15.0, ghrPass: 0.0, ahrComp: 70.1, ghrComp: 37.3, ahrSec: 390, ghrSec: 230 },
+      { id: 'astra', name: 'GPT-6.2 Astra', provider: 'openai', ahrN: 96, ghrN: 98, ahrPass: 3.1, ghrPass: 2.0, ahrComp: 59.7, ghrComp: 45.9, ahrSec: 136, ghrSec: 115 },
+      { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'anthropic', ahrN: 21, ghrN: 0, ahrPass: 4.8, ghrPass: null, ahrComp: 59.4, ghrComp: null, ahrSec: 428, ghrSec: null },
+      { id: 'sol', name: 'GPT-6.2 Sol', provider: 'openai', ahrN: 97, ghrN: 96, ahrPass: 6.2, ghrPass: 2.1, ahrComp: 58.5, ghrComp: 45.5, ahrSec: 139, ghrSec: 101 },
+      { id: 'luna', name: 'GPT-6 Luna', provider: 'openai', ahrN: 96, ghrN: 100, ahrPass: 6.2, ghrPass: 1.0, ahrComp: 50.7, ghrComp: 32.4, ahrSec: 178, ghrSec: 104 },
+    ],
+  },
 ];
+
+export const LEADERBOARD_SUMMARY_150 = BENCHMARK_SUITES[0].rows;
 
 export const ARENA_CATEGORIES = [
   { id: 'OVERALL', label: 'All 150 Tasks', count: 150, group: 'AGENT', desc: 'Overall completion score across all 150 held-out clinical tasks (2,700 paired runs).' },

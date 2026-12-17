@@ -6,7 +6,7 @@
 import {
   ARENA_META,
   LEADERBOARD_DATA,
-  LEADERBOARD_SUMMARY_150,
+  BENCHMARK_SUITES,
   ARENA_CATEGORIES,
   PROVIDERS,
   HARNESSES,
@@ -1292,7 +1292,7 @@ const sessionStore = {
 
 const arenaState = {
   topTab: 'home', // 'home' | 'leaderboard' | 'about'
-  category: 'OVERALL',
+  suiteId: 'arena150', // 'arena150' | 'health_cua' | 'physicianbench'
   metric: 'pass_pct', // 'pass_pct' | 'completion_pct'
   searchQuery: '',
   sidebarOpen: true,
@@ -1402,9 +1402,9 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
     .filter((r) => !q || r.name.toLowerCase().includes(q) || r.provider.toLowerCase().includes(q))
     .sort((a, b) => b.displayScore - a.displayScore || a.avg_sec - b.avg_sec);
 
-  const yMin = categoryId === 'CXR' || categoryId === 'MULTISTEP' ? 0 : (platformKey === 'ahr' ? 60 : 10);
+  const yMin = 0;
   const yMax = 100;
-  const ticks = [yMax, Math.round(yMin + (yMax - yMin) * 0.66), Math.round(yMin + (yMax - yMin) * 0.33), yMin];
+  const ticks = [100, 67, 33, 0];
 
   const barsHtml = mapped.map((r) => {
     const pct = Math.max(3, Math.min(100, ((r.displayScore - yMin) / (yMax - yMin)) * 100));
@@ -1473,8 +1473,8 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
         <thead>
           <tr>
             <th>TOP ${mapped.length}</th>
-            <th>SCORE</th>
-            <th>$/TASK</th>
+            <th>${metric === 'completion_pct' ? 'COMPLETION %' : 'SUCCESS %'}</th>
+            <th>GRADED</th>
             <th>TIME/TASK</th>
           </tr>
         </thead>
@@ -1482,7 +1482,6 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
           ${mapped.map((r, idx) => {
             const rank = idx + 1;
             const rankCls = rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : '';
-            const costStr = r.cost_usd != null ? `$${r.cost_usd.toFixed(2)}` : '—';
             return `
               <tr>
                 <td>
@@ -1493,7 +1492,7 @@ function buildLeaderboardCard({ title, icon, subtitle, rows, categoryId = 'OVERA
                   </div>
                 </td>
                 <td class="ar-score-strong">${r.displayScore.toFixed(1)}%</td>
-                <td>${costStr}</td>
+                <td style="color:#6e6e73;font-size:12px">n=${r.n}</td>
                 <td>${fmtDuration(r.avg_sec)}</td>
               </tr>
             `;
@@ -1554,9 +1553,7 @@ function renderArenaHome() {
   const root = document.getElementById('arena-home');
   if (!root) return;
 
-  const catObj = ARENA_CATEGORIES.find((c) => c.id === arenaState.category) || ARENA_CATEGORIES[0];
-  const toolCatalog = arenaState.serverInfo.toolCatalog?.tools || [];
-
+  const suite = BENCHMARK_SUITES.find((s) => s.id === arenaState.suiteId) || BENCHMARK_SUITES[0];
   let mainBodyHtml = '';
 
   if (arenaState.topTab === 'home') {
@@ -1586,53 +1583,67 @@ function renderArenaHome() {
       </div>
     `;
   } else if (arenaState.topTab === 'leaderboard') {
-    const scoreOf = (m, arm) => {
-      if (arenaState.category === 'ADMIN') return arm === 'ahr' ? m.adminAhr : m.adminGhr;
-      if (arenaState.category === 'CLINICAL') return arm === 'ahr' ? m.clinAhr : m.clinGhr;
-      if (arenaState.category === 'MULTISTEP') return arm === 'ahr' ? m.multiAhr : m.multiGhr;
-      return arm === 'ahr' ? m.ahr : m.ghr;
-    };
     const q = arenaState.searchQuery.trim().toLowerCase();
-    const ahrRows = LEADERBOARD_SUMMARY_150.map((m) => ({
-      id: m.id, name: m.name, provider: m.provider, pass_pct: scoreOf(m, 'ahr'), completion_pct: scoreOf(m, 'ahr'),
-      ci_95: 3.5, avg_sec: m.ahrSec, avg_calls: m.speedup, cost_usd: m.ahrCost, cost_measured: true,
-      categories: { [arenaState.category]: { pass_pct: scoreOf(m, 'ahr'), comp_pct: scoreOf(m, 'ahr') } },
-    }));
-    const ghrRows = LEADERBOARD_SUMMARY_150.map((m) => ({
-      id: m.id, name: m.name, provider: m.provider, pass_pct: scoreOf(m, 'ghr'), completion_pct: scoreOf(m, 'ghr'),
-      ci_95: 4.5, avg_sec: m.ghrSec, avg_calls: 1, cost_usd: m.ghrCost, cost_measured: true,
-      categories: { [arenaState.category]: { pass_pct: scoreOf(m, 'ghr'), comp_pct: scoreOf(m, 'ghr') } },
-    }));
+    const useComp = arenaState.metric === 'completion_pct';
+    const metricLabel = useComp ? 'Completion %' : 'Success %';
 
-    const topAhr = [...ahrRows].sort((a, b) => b.pass_pct - a.pass_pct)[0];
-    const topGhr = [...ghrRows].sort((a, b) => b.pass_pct - a.pass_pct)[0];
+    const ahrRows = suite.rows
+      .filter((m) => m.ahrN > 0)
+      .map((m) => {
+        const val = useComp ? m.ahrComp : m.ahrPass;
+        return {
+          id: m.id, name: m.name, provider: m.provider, n: m.ahrN,
+          pass_pct: m.ahrPass, completion_pct: m.ahrComp, ci_95: 3.5, avg_sec: m.ahrSec,
+          categories: { [suite.id]: { pass_pct: m.ahrPass, comp_pct: m.ahrComp } },
+          _val: val,
+        };
+      });
 
-    const catPillsHtml = `
+    const ghrRows = suite.rows
+      .filter((m) => m.ghrN > 0 && (useComp ? m.ghrComp != null : m.ghrPass != null))
+      .map((m) => {
+        const val = useComp ? m.ghrComp : m.ghrPass;
+        return {
+          id: m.id, name: m.name, provider: m.provider, n: m.ghrN,
+          pass_pct: m.ghrPass, completion_pct: m.ghrComp, ci_95: 4.5, avg_sec: m.ghrSec,
+          categories: { [suite.id]: { pass_pct: m.ghrPass, comp_pct: m.ghrComp } },
+          _val: val,
+        };
+      });
+
+    const topAhr = [...ahrRows].sort((a, b) => b._val - a._val || a.avg_sec - b.avg_sec)[0];
+    const topGhr = [...ghrRows].sort((a, b) => b._val - a._val || a.avg_sec - b.avg_sec)[0];
+
+    const suitePillsHtml = `
       <div class="ar-cat-strip">
-        ${ARENA_CATEGORIES.map((c) => `
-          <button type="button" class="ar-btn ${arenaState.category === c.id ? 'dark' : ''}" data-cat="${c.id}">
-            ${esc(c.label)} <span style="opacity:0.75;font-family:ui-monospace,Menlo,monospace;font-size:11px">${c.count}</span>
+        ${BENCHMARK_SUITES.map((s) => `
+          <button type="button" class="ar-btn ${arenaState.suiteId === s.id ? 'dark' : ''}" data-suite="${s.id}">
+            ${esc(s.label)} <span style="opacity:0.75;font-family:ui-monospace,Menlo,monospace;font-size:11px">${esc(s.badge)}</span>
           </button>
         `).join('')}
       </div>
     `;
 
-    const summaryTableRows = LEADERBOARD_SUMMARY_150
+    const summaryTableRows = suite.rows
       .filter((m) => !q || m.name.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q))
-      .map((m) => {
-        const gVal = scoreOf(m, 'ghr');
-        const aVal = scoreOf(m, 'ahr');
-        const diff = (aVal - gVal).toFixed(1);
+      .sort((a, b) => ((useComp ? b.ahrComp : b.ahrPass) ?? -1) - ((useComp ? a.ahrComp : a.ahrPass) ?? -1))
+      .map((m, idx) => {
+        const gVal = useComp ? m.ghrComp : m.ghrPass;
+        const aVal = useComp ? m.ahrComp : m.ahrPass;
+        const hasG = m.ghrN > 0 && gVal != null;
+        const diff = hasG && aVal != null ? `${aVal - gVal >= 0 ? '+' : ''}${(aVal - gVal).toFixed(1)} pp` : '—';
+        const spd = hasG && m.ghrSec && m.ahrSec ? `${(m.ghrSec / m.ahrSec).toFixed(1)}×` : '—';
         return `
           <tr>
-            <td><span class="ar-rank ${m.rank <= 3 ? `r${m.rank}` : ''}">${m.rank}</span></td>
+            <td><span class="ar-rank ${idx < 3 ? `r${idx + 1}` : ''}">${idx + 1}</span></td>
             <td style="text-align:left"><div class="ar-model-cell">${providerLogoSvg(m.provider, 16)} <span class="ar-model-name">${esc(m.name)}</span></div></td>
-            <td>${gVal.toFixed(1)}%</td>
-            <td class="ar-score-strong" style="color:#2563eb">${aVal.toFixed(1)}%</td>
-            <td style="color:#15803d;font-weight:700">+${diff} pp</td>
-            <td>${m.ghrSec.toFixed(1)}s</td>
-            <td>${m.ahrSec.toFixed(1)}s</td>
-            <td style="color:#2563eb;font-weight:700">${m.speedup.toFixed(1)}×</td>
+            <td style="color:#6e6e73;font-size:12px">${m.ahrN} / ${m.ghrN}</td>
+            <td>${hasG ? `${gVal.toFixed(1)}%` : '—'}</td>
+            <td class="ar-score-strong" style="color:#2563eb">${aVal != null ? `${aVal.toFixed(1)}%` : '—'}</td>
+            <td style="color:#15803d;font-weight:700">${diff}</td>
+            <td>${hasG ? fmtDuration(m.ghrSec) : '—'}</td>
+            <td>${m.ahrSec ? fmtDuration(m.ahrSec) : '—'}</td>
+            <td style="color:#2563eb;font-weight:700">${spd}</td>
           </tr>
         `;
       }).join('');
@@ -1640,53 +1651,59 @@ function renderArenaHome() {
     mainBodyHtml = `
       <div class="ar-section-bar">
         <div>
-          <h2 class="ar-section-title">Leaderboard</h2>
-          <div style="font-size:13px;color:#6e6e73">Top-ranked frontier models evaluated across 150 held-out clinical tasks on GUI Health Record vs. Agent Health Record</div>
+          <h2 class="ar-section-title">Multi-Benchmark Leaderboard</h2>
+          <div style="font-size:13px;color:#6e6e73">${esc(suite.desc)}</div>
         </div>
-        <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input type="search" class="ar-search" id="ar-model-search" placeholder="Search models..." value="${esc(arenaState.searchQuery)}" aria-label="Search models">
+          <div class="ar-metric-toggle" role="tablist">
+            <button type="button" class="${arenaState.metric === 'pass_pct' ? 'active' : ''}" data-metric="pass_pct">Success %</button>
+            <button type="button" class="${arenaState.metric === 'completion_pct' ? 'active' : ''}" data-metric="completion_pct">Completion %</button>
+          </div>
+        </div>
       </div>
-      ${catPillsHtml}
+      ${suitePillsHtml}
 
       <div class="ar-lb-grid" style="margin-bottom:18px">
         <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
           <div>
-            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#3b66c4;font-weight:700;text-transform:uppercase">#1 on Agent Health Record</div>
-            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topAhr.name)}</div>
+            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#3b66c4;font-weight:700;text-transform:uppercase">#1 on Agent Health Record · ${esc(suite.label)}</div>
+            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topAhr?.name || '—')}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:#2563eb">${topAhr.pass_pct.toFixed(1)}%</div>
-            <div style="font-size:11.5px;color:#6e6e73">${fmtDuration(topAhr.avg_sec)} avg</div>
+            <div style="font-size:22px;font-weight:800;color:#2563eb">${topAhr ? `${topAhr._val.toFixed(1)}%` : '—'}</div>
+            <div style="font-size:11.5px;color:#6e6e73">${topAhr ? `${metricLabel} · ${fmtDuration(topAhr.avg_sec)} avg` : ''}</div>
           </div>
         </div>
         <div class="ar-lb-card" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
           <div>
-            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#7e3af2;font-weight:700;text-transform:uppercase">#1 on GUI Health Record</div>
-            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topGhr.name)}</div>
+            <div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#7e3af2;font-weight:700;text-transform:uppercase">#1 on GUI Health Record · ${esc(suite.label)}</div>
+            <div style="font-size:18px;font-weight:800;color:#1d1d1f;margin-top:2px">${esc(topGhr?.name || '—')}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:22px;font-weight:800;color:#7e3af2">${topGhr.pass_pct.toFixed(1)}%</div>
-            <div style="font-size:11.5px;color:#6e6e73">${fmtDuration(topGhr.avg_sec)} avg</div>
+            <div style="font-size:22px;font-weight:800;color:#7e3af2">${topGhr ? `${topGhr._val.toFixed(1)}%` : '—'}</div>
+            <div style="font-size:11.5px;color:#6e6e73">${topGhr ? `${metricLabel} · ${fmtDuration(topGhr.avg_sec)} avg` : ''}</div>
           </div>
         </div>
       </div>
 
       <div class="ar-lb-grid">
         ${buildLeaderboardCard({
-          title: 'Agent Health Record',
+          title: `Agent Health Record · ${suite.label}`,
           icon: '✳',
-          subtitle: 'Completion score (%) across 150 held-out clinical tasks',
+          subtitle: `${metricLabel} across evaluated tasks on Agent Health Record`,
           rows: ahrRows,
-          categoryId: arenaState.category,
-          metric: 'pass_pct',
+          categoryId: suite.id,
+          metric: arenaState.metric,
           platformKey: 'ahr',
         })}
         ${buildLeaderboardCard({
-          title: 'GUI Health Record',
+          title: `GUI Health Record · ${suite.label}`,
           icon: '🖥️',
-          subtitle: 'Completion score (%) across the exact same 150 held-out tasks',
+          subtitle: `${metricLabel} across evaluated tasks on GUI Health Record`,
           rows: ghrRows,
-          categoryId: arenaState.category,
-          metric: 'pass_pct',
+          categoryId: suite.id,
+          metric: arenaState.metric,
           platformKey: 'ghr',
         })}
       </div>
@@ -1695,9 +1712,9 @@ function renderArenaHome() {
         <div class="ar-term-bar">
           <span style="display:inline-flex;align-items:center;gap:8px">
             <span class="ar-tdots"><span class="ar-tdot r"></span><span class="ar-tdot y"></span><span class="ar-tdot g"></span></span>
-            <span>~/leaderboard/9-model-comparison (2,700 paired runs)</span>
+            <span>~/leaderboard/${esc(suite.id)}/paired-comparison</span>
           </span>
-          <span class="ar-brand-sub">GHR vs. AHR</span>
+          <span class="ar-brand-sub">GHR vs. AHR (${esc(metricLabel)})</span>
         </div>
         <div class="ar-lb-body" style="overflow-x:auto">
           <table class="ar-table">
@@ -1705,8 +1722,9 @@ function renderArenaHome() {
               <tr>
                 <th style="text-align:left">RANK</th>
                 <th style="text-align:left">MODEL</th>
-                <th>GHR SCORE</th>
-                <th>AHR SCORE</th>
+                <th>GRADED (AHR/GHR)</th>
+                <th>GHR ${useComp ? 'COMP %' : 'PASS %'}</th>
+                <th>AHR ${useComp ? 'COMP %' : 'PASS %'}</th>
                 <th>GAIN</th>
                 <th>GHR TIME</th>
                 <th>AHR TIME</th>
@@ -1814,10 +1832,18 @@ function renderArenaHome() {
       renderArenaHome();
     });
   }
-  for (const btn of root.querySelectorAll('[data-cat]')) {
+  for (const btn of root.querySelectorAll('[data-suite]')) {
     btn.addEventListener('click', () => {
       arenaState.topTab = 'leaderboard';
-      arenaState.category = btn.dataset.cat;
+      arenaState.suiteId = btn.dataset.suite;
+      const found = BENCHMARK_SUITES.find((s) => s.id === arenaState.suiteId);
+      if (found) arenaState.metric = found.defaultMetric;
+      renderArenaHome();
+    });
+  }
+  for (const btn of root.querySelectorAll('[data-metric]')) {
+    btn.addEventListener('click', () => {
+      arenaState.metric = btn.dataset.metric;
       renderArenaHome();
     });
   }
